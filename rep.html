@@ -44,6 +44,33 @@
   .tag.red{background:var(--red-soft);color:var(--red)}.tag.blue{background:var(--blue-soft);color:var(--blue)}
   .empty{padding:30px;text-align:center;color:var(--muted)}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1b1f2a;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;display:none}
+
+  .sub{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}
+  .sub button{font:inherit;font-size:14px;padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+  .sub .on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand);font-weight:600}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:var(--shadow);margin-bottom:12px}
+  .f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .f label{display:flex;flex-direction:column;font-size:12.5px;color:var(--muted);gap:4px}
+  .f label.w{grid-column:1/-1}
+  .f input,.f select,.f textarea,.ln input,.ln select{font:inherit;font-size:15px;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+  .f textarea{min-height:64px;resize:vertical}
+  .ln{display:grid;grid-template-columns:minmax(0,1fr) 110px 34px;gap:6px;margin-bottom:6px}
+  .ln button,.add{font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;cursor:pointer}
+  .add{padding:6px 10px;font-size:13px}
+  .chk,.f label.chk{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+  .opts{display:flex;gap:8px;flex-wrap:wrap}.opts label{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:14px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--bg)}
+  .send{width:100%;font:inherit;font-weight:600;padding:12px;border-radius:12px;border:0;background:var(--brand);color:#fff;cursor:pointer;margin-top:12px}
+  .send:disabled{opacity:.5}
+  .hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+  .day{margin-bottom:8px}.day h4{margin:0 0 6px;font-size:14px}
+  .slot{font:inherit;font-size:13.5px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;margin:0 6px 6px 0}
+  .slot.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .msg{white-space:pre-wrap;background:var(--bg);border-radius:9px;padding:10px;font-size:14px;margin:8px 0}
+  .req{padding:10px 14px;border-top:1px solid var(--line)}.req:first-child{border-top:0}
+  .req .s{font-size:13px;color:var(--muted)}.req ul{margin:4px 0 0 18px;padding:0;font-size:13px;color:var(--ink-2)}
+  .req .pk{font:inherit;font-size:13px;padding:6px 10px;border-radius:9px;border:1px solid var(--brand);background:var(--brand-soft);color:var(--brand);cursor:pointer;margin:6px 6px 0 0}
+  body.widget .wrap{padding:0 10px 20px}body.widget header,body.widget .meta{display:none}
+  @media (max-width:640px){.f{grid-template-columns:1fr}}
   @media (max-width:640px){.counts{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:56px minmax(0,1fr) auto}nav a.calls{margin-left:0}}
 </style>
 </head>
@@ -53,7 +80,8 @@
 <script>
 'use strict';
 const AGENT_URL = 'https://script.google.com/macros/s/AKfycbyMIYiA5qEPeFXfRgMj3Unh-bh1P6zUdZ4OL-j77nkdjcgD3kngs49trjCjI092gy-UXw/exec';
-const K = { code: 'dript_rep_code', page: 'dript_rep_page', tab: 'dript_rep_tab' };
+const K = { code: 'dript_rep_code', page: 'dript_rep_page', tab: 'dript_rep_tab', sent: 'dript_rep_widget_sent', bk: 'dript_rep_widget_tab' };
+if (new URLSearchParams(location.search).has('widget')) document.body.classList.add('widget');
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -63,7 +91,7 @@ const fmtDT = s => s ? new Date(s).toLocaleString('en-AU', { weekday: 'short', d
 function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2600); }
 
 let page = load(K.page, null);
-const view = { tab: load(K.tab, 'stats'), day: null, q: '', st: '' };
+const view = { tab: location.hash === '#book' || document.body.classList.contains('widget') ? 'book' : load(K.tab, 'stats'), day: null, q: '', st: '' };
 
 async function refresh(quiet) {
   if (!load(K.code, '')) return render();
@@ -99,14 +127,14 @@ function render() {
   const name = (page.rep && page.rep.name) || 'You';
   app.innerHTML = `
     <header><div class="brand">DRIP<span>T</span></div><div class="who">${esc(name)} · <a href="#" id="out" style="color:var(--muted)">sign out</a></div></header>
-    <nav><button data-tab="stats" class="${view.tab === 'stats' ? 'on' : ''}">My stats</button><button data-tab="leads" class="${view.tab === 'leads' ? 'on' : ''}">My leads <b>${(page.myLeads || []).length}</b></button>
+    <nav><button data-tab="stats" class="${view.tab === 'stats' ? 'on' : ''}">My stats</button><button data-tab="leads" class="${view.tab === 'leads' ? 'on' : ''}">My leads <b>${(page.myLeads || []).length}</b></button><button data-tab="book" class="${view.tab === 'book' ? 'on' : ''}">Book</button>
       <button id="reload" aria-label="Refresh">↻</button><a class="calls" href="./calls.html?rep=1">Call list ›</a></nav>
     <div id="body"></div>
     <p class="meta">Updated ${esc(fmtDT(page.generatedAt))}. The office computer refreshes this through the day.</p>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { view.tab = b.dataset.tab; save(K.tab, view.tab); render(); }));
   document.getElementById('reload').addEventListener('click', () => refresh(false));
-  document.getElementById('out').addEventListener('click', e => { e.preventDefault(); ['dript_rep_code', 'dript_rep_page', 'dript_rep_calls', 'dript_rep_outbox'].forEach(k => localStorage.removeItem(k)); page = null; render(); });
-  if (view.tab === 'leads') renderLeads(); else renderStats();
+  document.getElementById('out').addEventListener('click', e => { e.preventDefault(); ['dript_rep_code', 'dript_rep_page', 'dript_rep_calls', 'dript_rep_outbox', 'dript_rep_widget_sent'].forEach(k => localStorage.removeItem(k)); page = null; render(); });
+  if (view.tab === 'leads') renderLeads(); else if (view.tab === 'book') renderBook(); else renderStats();
 }
 
 // The review site's own Stats page for this rep, one copy per day; its day and month links come back here.
@@ -165,6 +193,151 @@ function renderLeads() {
   document.getElementById('q').addEventListener('input', e => { view.q = e.target.value; draw(); });
   document.getElementById('st').addEventListener('change', e => { view.st = e.target.value; draw(); });
   draw();
+}
+
+// ---- Book: free times, and requests the office computer books (rep-widget.ts in the agent) ----
+const SERVICES = [['house', 'House wash'], ['roof', 'Roof soft wash'], ['roofbio', 'Roof biocide'], ['pressure', 'Pressure clean'], ['windows', 'Exterior windows'], ['gutter', 'Gutter clean'], ['solar', 'Solar panel clean'], ['other', 'Other']];
+const bk = { tab: load(K.bk, 'free'), picked: [], halves: true, lines: [{ service: 'house', price: '' }], na: '' };
+const aus = d => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+const ausShort = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
+const tomorrow = () => { const d = new Date(Date.now() + 10 * 3600000 + 86400000); return d.toISOString().slice(0, 10); };
+const uid = () => 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+function sentList() { return load(K.sent, []); }
+async function sendReq(req) {
+  const id = uid();
+  const edit = { id, key: '__widget:' + page.rep.id, at: new Date().toISOString(), note: JSON.stringify(req) };
+  const res = await fetch(AGENT_URL, { method: 'POST', body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit }) });
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error || 'Not sent');
+  save(K.sent, [{ id, at: edit.at, kind: req.kind, client: req.name }].concat(sentList()).slice(0, 40));
+  return id;
+}
+
+function renderBook() {
+  const body = document.getElementById('body');
+  const tabs = [['free', 'Free times'], ['job', 'Book a job'], ['quote', 'Quote'], ['noanswer', 'No answer']];
+  body.innerHTML = `<div class="sub">${tabs.map(([k, l]) => `<button data-bk="${k}" class="${bk.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div id="bkbody"></div><h3 style="font-size:15px;margin:18px 0 8px">Your requests</h3><div class="rows" id="reqs"></div>
+    <p class="hint">Requests go to the office computer, which books them within about 5 minutes. Tap ↻ to see the result.</p>`;
+  body.querySelectorAll('[data-bk]').forEach(b => b.addEventListener('click', () => { bk.tab = b.dataset.bk; save(K.bk, bk.tab); renderBook(); }));
+  if (bk.tab === 'free') drawFree(); else if (bk.tab === 'noanswer') drawNa(); else drawForm(bk.tab);
+  drawReqs();
+}
+
+function drawFree() {
+  const el = document.getElementById('bkbody');
+  const days = (page.widget && page.widget.slots) || [];
+  if (!days.length) { el.innerHTML = '<div class="empty">No free times yet: the office computer hasn’t sent them.</div>'; return; }
+  const keys = bk.halves ? ['am', 'pm'] : ['day'];
+  const shown = days.filter(d => !d.blocked && d.slots.some(s => keys.includes(s.key) && s.free.length)).slice(0, 15);
+  el.innerHTML = `<div class="card"><div class="opts"><label><input type="radio" name="hv" ${bk.halves ? 'checked' : ''} value="1"> Half days</label><label><input type="radio" name="hv" ${bk.halves ? '' : 'checked'} value="0"> Full days</label></div>
+    <div style="margin-top:12px">${shown.map(d => `<div class="day"><h4>${esc(d.long || d.label)}</h4>${d.slots.filter(s => keys.includes(s.key) && s.free.length).map(s => {
+      const id = d.date + '|' + s.key; return `<button class="slot ${bk.picked.includes(id) ? 'on' : ''}" data-slot="${esc(id)}">${esc(s.label)} · ${esc(s.time)}</button>`; }).join('')}</div>`).join('')}</div>
+    ${bk.picked.length ? `<div class="msg" id="msg">${esc(slotText(days))}</div><button class="send" id="copy">Copy message</button>` : '<p class="hint">Tap times to write a message for the client.</p>'}</div>`;
+  el.querySelectorAll('[name=hv]').forEach(r => r.addEventListener('change', () => { bk.halves = r.value === '1'; bk.picked = []; drawFree(); }));
+  el.querySelectorAll('[data-slot]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.slot; bk.picked = bk.picked.includes(k) ? bk.picked.filter(x => x !== k) : bk.picked.concat(k); drawFree(); }));
+  const c = document.getElementById('copy'); if (c) c.addEventListener('click', () => navigator.clipboard.writeText(document.getElementById('msg').textContent).then(() => toast('Copied')));
+}
+function slotText(days) {
+  const parts = bk.picked.map(id => { const [date, key] = id.split('|'); const d = days.find(x => x.date === date); const s = d && d.slots.find(x => x.key === key); if (!s) return '';
+    const day = new Date(date + 'T00:00:00Z').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    return `${day} at ${s.time.split(/[–-]/)[0].trim()}`; }).filter(Boolean);
+  if (!parts.length) return '';
+  return `I can lock you in for ${parts.length > 1 ? parts.slice(0, -1).join(', ') + ' or ' + parts[parts.length - 1] : parts[0]}. Which one suits you best?`;
+}
+
+function clientFields(f) {
+  return `<label>Name<input id="w-name" value="${esc(f.name || '')}" autocomplete="off"></label><label>Mobile<input id="w-phone" inputmode="tel" value="${esc(f.phone || '')}"></label>
+    <label class="w">Email<input id="w-email" type="email" value="${esc(f.email || '')}"></label>
+    <label>Street<input id="w-street" placeholder="12 Smith St" value="${esc(f.street || '')}"></label><label>Suburb<input id="w-suburb" value="${esc(f.suburb || '')}"></label>
+    <label class="w chk"><input type="checkbox" id="w-tbc" style="width:auto"> Address not confirmed yet (I’ve put something generic)</label>`;
+}
+function linesHtml(optional) {
+  return `<label class="w">What they want${optional ? ' (prices optional for a visit)' : ''}<div id="w-lines">${bk.lines.map((l, i) => `<div class="ln"><select data-li="${i}" data-k="service">${SERVICES.map(([k, n]) => `<option value="${k}" ${l.service === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <input data-li="${i}" data-k="price" inputmode="decimal" placeholder="$" value="${esc(l.price)}"><button data-del="${i}" aria-label="Remove">×</button></div>`).join('')}</div>
+    <button class="add" id="w-add" type="button">+ Add a service</button></label>`;
+}
+function drawForm(kind) {
+  const el = document.getElementById('bkbody');
+  const quote = kind === 'quote';
+  const f = bk.form || {};
+  el.innerHTML = `<div class="card"><div class="f">
+    <label class="w">Notes from the call<textarea id="w-notes">${esc(f.notes || '')}</textarea></label>
+    ${quote ? `<div class="w opts"><label><input type="radio" name="qk" value="quote" ${bk.qk !== 'online' ? 'checked' : ''}> In-person quote appointment</label><label><input type="radio" name="qk" value="online" ${bk.qk === 'online' ? 'checked' : ''}> Online quote</label></div>` : ''}
+    ${clientFields(f)}
+    ${linesHtml(quote)}
+    <div class="w" id="w-when" style="display:${quote && bk.qk === 'online' ? 'none' : 'contents'}">
+      <label>Day<input type="date" id="w-date" min="${tomorrow()}" value="${esc(f.date || '')}"><span class="hint" id="w-day">${esc(aus(f.date))}</span></label>
+      <label>${quote ? 'Time' : 'Start'}<input type="time" id="w-time" step="900" value="${esc(f.time || (quote ? '' : '07:30'))}"></label>
+      <label>${quote ? 'Length' : 'Length'}<select id="w-mins">${(quote ? [[30, '30 min'], [45, '45 min'], [60, '1 hour']] : [[210, '3.5 hours (half day)'], [240, '4 hours'], [270, '4.5 hours'], [300, '5 hours'], [360, '6 hours'], [510, 'Full day (8.5 hours)']]).map(([v, t]) => `<option value="${v}" ${String(f.minutes || '') === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${quote ? '' : `<label>Booking<select id="w-confirm"><option value="0">Sold, day not confirmed</option><option value="1" ${f.confirm ? 'selected' : ''}>Confirmed with the client</option></select></label>`}
+    </div></div>
+    <button class="send" id="w-send">${quote ? (bk.qk === 'online' ? 'Send online quote' : 'Book quote visit') : 'Book it'}</button>
+    <p class="hint">${quote ? (bk.qk === 'online' ? 'Makes the quote as a draft for Tim to check and send. Nothing goes to the client.' : 'Goes in the quoting calendar for Phoenix. The client gets the usual quote appointment text.') : 'Goes in the calendar with nothing sent to the client. If it’s confirmed, Tim checks it and puts it on a ute.'}</p></div>`;
+  const keep = () => { bk.form = readForm(); };
+  el.querySelectorAll('[name=qk]').forEach(r => r.addEventListener('change', () => { keep(); bk.qk = r.value; drawForm(kind); }));
+  el.querySelectorAll('[data-li]').forEach(x => x.addEventListener('input', () => { bk.lines[+x.dataset.li][x.dataset.k] = x.value; }));
+  el.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { keep(); bk.lines.splice(+b.dataset.del, 1); if (!bk.lines.length) bk.lines.push({ service: 'house', price: '' }); drawForm(kind); }));
+  document.getElementById('w-add').addEventListener('click', () => { keep(); bk.lines.push({ service: 'other', price: '' }); drawForm(kind); });
+  const dt = document.getElementById('w-date'); if (dt) dt.addEventListener('input', () => { document.getElementById('w-day').textContent = aus(dt.value) + (dt.value ? ' (' + ausShort(dt.value) + ')' : ''); });
+  document.getElementById('w-tbc').checked = !!f.tbc;
+  document.getElementById('w-send').addEventListener('click', () => submitForm(kind));
+}
+function readForm() {
+  const v = id => { const x = document.getElementById(id); return x ? x.value.trim() : ''; };
+  return { notes: v('w-notes'), name: v('w-name'), phone: v('w-phone'), email: v('w-email'), street: v('w-street'), suburb: v('w-suburb'), tbc: !!(document.getElementById('w-tbc') || {}).checked,
+    date: v('w-date'), time: v('w-time'), minutes: Number(v('w-mins')) || 0, confirm: v('w-confirm') === '1' };
+}
+async function submitForm(kind) {
+  const f = readForm(); bk.form = f;
+  const online = kind === 'quote' && bk.qk === 'online';
+  const lines = bk.lines.map(l => ({ service: l.service, price: Number(String(l.price).replace(/[$,\s]/g, '')) || 0, label: l.service === 'other' ? 'Other' : undefined })).filter(l => l.price > 0 || kind === 'quote');
+  const miss = [];
+  if (!f.name) miss.push('name'); if (!f.phone && !f.email) miss.push('mobile or email'); if (!f.street || !f.suburb) miss.push('street and suburb');
+  if (!lines.length) miss.push('a service'); if (kind === 'job' && lines.some(l => !l.price)) miss.push('a price on every service');
+  if (online && lines.some(l => !l.price)) miss.push('a price on every service (for the draft)');
+  if (!online && (!f.date || !f.time)) miss.push('day and time');
+  if (miss.length) { toast('Still need: ' + miss.join(', ')); return; }
+  const btn = document.getElementById('w-send'); btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    await sendReq({ kind: kind === 'quote' ? (online ? 'online' : 'quote') : 'job', name: f.name, phone: f.phone, email: f.email, street: f.street, suburb: f.suburb, tbc: f.tbc,
+      lines, date: f.date, time: f.time, minutes: f.minutes || (kind === 'quote' ? 30 : 240), confirm: f.confirm, notes: f.notes });
+    bk.form = null; bk.lines = [{ service: 'house', price: '' }];
+    toast('Sent. It’ll be booked within about 5 minutes');
+    renderBook();
+  } catch (err) { toast(String(err.message || err)); btn.disabled = false; btn.textContent = 'Try again'; }
+}
+
+function drawNa() {
+  const el = document.getElementById('bkbody');
+  el.innerHTML = `<div class="card"><div class="f"><label class="w">Who didn’t answer?<input id="na" placeholder="First and last name" value="${esc(bk.na)}" autocomplete="off"></label></div>
+    <button class="send" id="na-send">Log no answer</button><p class="hint">Adds a note in GHL with the time and moves them along the no-answer stages.</p></div>`;
+  const go = async (name, ghlId) => {
+    name = (name || '').trim(); if (name.length < 3) { toast('Type their name'); return; }
+    try { await sendReq({ kind: 'noanswer', name, ghlId }); bk.na = ''; toast('Sent'); renderBook(); } catch (err) { toast(String(err.message || err)); }
+  };
+  const na = document.getElementById('na');
+  na.addEventListener('input', () => { bk.na = na.value; });
+  na.addEventListener('keydown', e => { if (e.key === 'Enter') go(na.value); });
+  document.getElementById('na-send').addEventListener('click', () => go(na.value));
+  window.pickNa = (name, id) => go(name, id);
+}
+
+function drawReqs() {
+  const el = document.getElementById('reqs');
+  const done = (page.widget && page.widget.requests) || [];
+  const byId = new Map(done.map(r => [r.id, r]));
+  const waiting = sentList().filter(s => !byId.has(s.id) && Date.now() - Date.parse(s.at) < 2 * 86400000);
+  const label = { job: 'Job', quote: 'Quote visit', online: 'Online quote', noanswer: 'No answer' };
+  const rows = waiting.map(s => `<div class="req"><b>${esc(s.client)}</b> · ${esc(label[s.kind] || s.kind)} <span class="tag amber">Waiting for the office computer</span><div class="s">Sent ${esc(fmtDT(s.at))}</div></div>`)
+    .concat(done.map(r => `<div class="req"><b>${esc(r.client)}</b> · ${esc(label[r.kind] || r.kind)} <span class="tag ${r.status === 'done' ? 'green' : r.status === 'pick' ? 'blue' : 'red'}">${r.status === 'done' ? 'Done' : r.status === 'pick' ? 'Pick one' : 'Didn’t work'}</span>
+      <div class="s">${esc(fmtDT(r.at))}${r.summary ? ' · ' + esc(r.summary) : ''}</div>
+      ${r.error ? `<div class="s" style="color:var(--red)">${esc(r.error)}</div>` : ''}
+      ${r.steps && r.steps.length ? `<ul>${r.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${r.picks ? r.picks.map(p => `<button class="pk" onclick="pickNa(${esc(JSON.stringify(p.name))}, ${esc(JSON.stringify(p.id))})">${esc(p.name)}${p.suburb ? ' · ' + esc(p.suburb) : ''}</button>`).join('') : ''}</div>`));
+  el.innerHTML = rows.length ? rows.join('') : '<div class="empty">Nothing sent yet</div>';
+  if (waiting.length && !drawReqs.t) drawReqs.t = setTimeout(() => { drawReqs.t = null; refresh(true); }, 60000);
 }
 
 render();

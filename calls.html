@@ -328,7 +328,7 @@ const listOf = l => l.list || 'tom';
 // Same rule as isMobile() in phone.ts. Leads with no mobile go on the Email list instead.
 const nat = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('61') && d.length === 11) d = '0' + d.slice(2); return d; };
 const hasMobile = l => /^04\d{8}$/.test(nat(l.phone));
-const inList = (l, list) => list === 'email' ? !hasMobile(l) : listOf(l) === list && hasMobile(l);
+const inList = (l, list) => !String(l.key || '').startsWith('__') && (list === 'email' ? !hasMobile(l) : listOf(l) === list && hasMobile(l));
 // New rates (3 Nov 2026, GST inside): your own quotes 25%; Tom's leads the slider rate (7%) until 31 days after the quote, then 12.5%.
 const over31 = l => { const d = (l.quotedOn || l.enquired || '').slice(0, 10); return !!d && (Date.parse(todayKey()) - Date.parse(d)) / 86400000 >= 31; };
 const rateOf = l => listOf(l) === 'mine' ? (data.myRate || 25) : over31(l) ? 12.5 : (data.rate || 7);
