@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#444ce7">
+<title>Dript · Booking tool</title>
+<!-- The reps' booking tool (rep-widget.ts in the agent): the same look as Tim's desktop widget, made for a thin
+     Chrome window. Unlocked with the rep's own code (shared with rep.html). Requests queue through the Apps Script
+     (repUpdate on the rep's "__widget:<rep>" pseudo-lead) and the office computer books them within ~5 minutes. -->
+<style>
+
+:root{--bg:#f3f5f9;--card:#fff;--ink:#101828;--muted:#667085;--line:#e4e7ec;--accent:#444ce7;--gain:#079455;--gainbg:#ecfdf3;--off:#f2f4f7}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1216;--card:#171b22;--ink:#e8ede9;--muted:#8b93a0;--line:#262c35;--accent:#8098f9;--gain:#47cd89;--gainbg:#0e2a1c;--off:#1d222a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:640px;margin:0 auto;padding:28px 18px 120px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{margin:0;font-size:22px;letter-spacing:-.02em}
+.sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+.next{margin:14px 0 4px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.next .dot{width:9px;height:9px;border-radius:50%;background:var(--gain);box-shadow:0 0 0 4px var(--gainbg)}
+.next b{font-size:15px}.next span{color:var(--muted)}
+.tools{display:flex;gap:6px}
+.tools button,.seg button{all:unset;cursor:pointer;font-size:12px;font-weight:600;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.seg{display:flex;gap:4px;margin:12px 0 0}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:22px 2px 8px}
+.day{display:flex;gap:12px;align-items:center;padding:9px 10px;margin-bottom:6px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.day.full{opacity:.55}
+.date{width:46px;flex:none;display:flex;flex-direction:column;align-items:center;line-height:1.05}
+.wd{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--accent)}
+.dn{font-size:22px;font-weight:700;letter-spacing:-.02em}.mo{font-size:10.5px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.chip{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;min-width:92px;padding:6px 10px;border-radius:10px;background:var(--gainbg);border:1.5px solid transparent;color:var(--ink);transition:border-color .12s,transform .12s}
+.chip b{font-size:13.5px;color:var(--gain)}.chip small{font-size:11px;color:var(--muted)}
+.chip:hover{border-color:var(--gain)}
+.chip.sel{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--card))}.chip.sel b{color:var(--accent)}
+.chip.off{cursor:default;background:var(--off)}.chip.off b{color:var(--muted);text-decoration:line-through;font-weight:500}
+.none{color:var(--muted);font-size:13px;padding:6px 2px}
+body.half .chip.day{display:none}body.whole .chip.am,body.whole .chip.pm{display:none}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px 12px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);display:none}
+#bar.on{display:block}
+#msg{width:100%;font:13.5px/1.4 inherit;font-family:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;resize:none;height:58px;outline:none}
+.row{display:flex;gap:8px;margin-top:8px;justify-content:flex-end}
+.row button{all:unset;cursor:pointer;font-weight:600;font-size:13px;padding:7px 14px;border-radius:9px}
+#copy{background:var(--accent);color:#fff}#clear{color:var(--muted)}
+#foot{position:fixed;left:0;right:0;bottom:0;padding:8px 14px 10px;display:flex;justify-content:center;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:6}
+#foot button{all:unset;cursor:pointer;font-weight:700;font-size:13px;padding:8px 18px;border-radius:10px;background:var(--accent);color:#fff}
+#bar{bottom:52px!important;z-index:7}
+#sheet{position:fixed;inset:0;z-index:12;background:var(--bg);overflow:auto;display:none;padding:0 14px 30px}
+#sheet.on{display:block}
+body.native #sheet{top:30px;background:color-mix(in srgb,var(--bg) 96%,transparent)}
+#sheet h3{margin:14px 0 2px;font-size:17px}#sheet .hint{color:var(--muted);font-size:12px;margin-bottom:8px}
+#sheet label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 0 4px}
+#sheet input,#sheet select,#sheet textarea{width:100%;font-size:14px;font-family:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px 9px;outline:none;-webkit-user-select:text;user-select:text}
+#sheet input:focus,#sheet select:focus,#sheet textarea:focus{border-color:var(--accent)}
+#sheet .two{display:flex;gap:8px}#sheet .two>*{flex:1;min-width:0}
+.svc{display:flex;gap:6px;margin-bottom:6px}.svc select{flex:1.2}.svc .lbl{flex:1.2}.svc .pr{flex:.8}.svc .x{all:unset;cursor:pointer;color:var(--muted);padding:0 4px}
+.lnk{all:unset;cursor:pointer;color:var(--accent);font-size:12.5px;font-weight:600}
+.tot{float:right;font-weight:700;color:var(--gain);letter-spacing:0}
+#sheet label.opt{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin:0 0 6px;cursor:pointer;font-size:13px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--ink)}
+#sheet label.opt input{width:auto;margin-top:2px}.opt small{display:block;color:var(--muted)}
+#found{margin-top:4px}#found button{all:unset;display:block;cursor:pointer;padding:6px 9px;border-radius:8px;font-size:13px}#found button:hover{background:var(--card)}#found small{color:var(--muted)}
+.linked{font-size:12.5px;color:var(--gain);margin-top:4px}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.acts button{all:unset;cursor:pointer;font-weight:700;font-size:13px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.acts .go{background:var(--accent);border-color:var(--accent);color:#fff}.acts .go[disabled]{opacity:.4;pointer-events:none}
+#pv{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:13px;display:none}
+#pv.on{display:block}#pv .bad{color:#d92d20}#pv b{font-size:14px}#pv ul{margin:6px 0 0;padding-left:18px}
+.kind{display:flex;gap:4px;margin:12px 0 0;padding:3px;border-radius:11px;background:var(--card);border:1px solid var(--line)}
+.kind button{all:unset;flex:1;text-align:center;cursor:pointer;font-weight:700;font-size:13px;padding:7px 0;border-radius:8px;color:var(--muted)}
+.kind button.on{background:var(--accent);color:#fff}
+#sheet .forq{display:none}#sheet.qv .forq{display:block}#sheet.qv span.forq{display:inline}#sheet.qv .forj{display:none!important}
+#foot{gap:6px}#foot button{padding:8px 12px!important;font-size:12.5px!important}#foot button.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+#picked{display:none;margin-top:8px;padding:9px 11px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:13px;line-height:1.45}
+#picked.on{display:block}#picked small{color:var(--muted)}#who.hide{display:none}
+#sugg{margin-top:4px}#sugg .h{font-size:11.5px;color:var(--muted);padding:2px 2px 4px}#sugg button{all:unset;display:block;cursor:pointer;padding:6px 9px;border-radius:8px;font-size:13px}#sugg button:hover{background:var(--card)}#sugg small{color:var(--muted)}
+.dsub{font-size:11.5px;color:var(--muted);margin-top:3px;min-height:14px}
+#sheet.online .visit{display:none!important}
+#napanel{display:none}#sheet.na>*:not(.kind):not(#napanel){display:none!important}#sheet.na #napanel{display:block}
+.narow{display:flex;gap:6px;margin-top:10px}.narow input{flex:1}.narow button{all:unset;cursor:pointer;font-weight:700;font-size:13px;padding:7px 16px;border-radius:9px;background:var(--accent);color:#fff}
+#napick button{all:unset;display:block;cursor:pointer;padding:6px 9px;border-radius:8px;font-size:13px}#napick button:hover{background:var(--card)}#napick small,#nalog small{color:var(--muted)}#napick .h{font-size:11.5px;color:var(--muted);padding:6px 2px 2px}
+#nalog{margin-top:10px}#nalog div{padding:7px 10px;border-radius:9px;background:var(--card);border:1px solid var(--line);margin-bottom:6px;font-size:13px}#nalog .bad{color:#d92d20}
+.autod{font-size:12px;color:var(--gain);margin-top:4px;min-height:0}
+.visit>div{position:relative}#calpop{display:none;position:absolute;left:0;top:100%;z-index:30;margin-top:4px;width:238px;padding:8px;border-radius:12px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#calpop.on{display:block}#calpop .cm{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;margin-bottom:6px}
+#calpop .cm button{all:unset;cursor:pointer;padding:2px 8px;border-radius:6px;color:var(--muted)}#calpop .cm button:hover{background:var(--off)}
+#calpop .cg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:12px}#calpop .cg b{font-size:10px;color:var(--muted);padding:2px 0}
+#calpop .cg button{all:unset;cursor:pointer;padding:5px 0;border-radius:6px}#calpop .cg button:hover{background:var(--off)}#calpop .cg button.t{outline:1px solid var(--accent)}#calpop .cg button.s{background:var(--accent);color:#fff}#calpop .cg button[disabled]{opacity:.3;pointer-events:none}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#101828;color:#fff;padding:7px 12px;border-radius:9px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+#toast.on{opacity:1}
+.empty{color:var(--muted);margin:30px 0;text-align:center}
+.wbar,.rz{display:none}
+body.widget main{padding:0 12px 120px}body.widget h1{font-size:18px}
+html.native,body.native{background:transparent}
+body.native{-webkit-user-select:none;user-select:none;cursor:default}
+body.native ::-webkit-scrollbar{width:0;height:0}
+body.native .wbar{display:flex;align-items:center;gap:8px;height:30px;margin:0 -12px 4px;padding:0 12px;cursor:grab}
+body.native .wtitle{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+body.native .wgrip{flex:1;height:4px;margin:0 30px 0 6px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--line),transparent)}
+body.native .wclose{all:unset;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:12px;color:var(--muted);background:color-mix(in srgb,var(--ink) 9%,transparent);cursor:pointer}
+body.native .wclose:hover{background:#ff5f57;color:#fff}
+body.native .wbar{position:sticky;top:0;z-index:15;background:#444ce7;box-shadow:0 1px 0 rgba(0,0,0,.15)}
+body.native .wbar .wtitle{color:#fff}body.native .wbar .wgrip{background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent)}
+body.native .wbar .wclose,body.native .wbar .wfold{color:#fff;background:rgba(255,255,255,.18)}body.native .wbar .wfold:hover{color:#fff;background:rgba(255,255,255,.3)}
+body.native .wgrip{margin-right:6px}
+.wfold{all:unset;cursor:pointer;width:22px;height:18px;border-radius:6px;display:grid;place-items:center;font-size:12px;color:var(--muted);background:color-mix(in srgb,var(--ink) 9%,transparent);transition:transform .15s}
+.wfold:hover{color:var(--ink)}
+body.folded{overflow:hidden}body.folded .wfold{transform:rotate(-90deg)}body.folded #foot,body.folded #bar,body.folded #sheet{display:none!important}
+body.native .day,body.native .next,body.native .tools button,body.native .seg button:not(.on){background:color-mix(in srgb,var(--card) 60%,transparent);border-color:color-mix(in srgb,var(--line) 60%,transparent)}
+body.native #msg{-webkit-user-select:text;user-select:text}
+body.native .rz{display:block;position:fixed;z-index:9}
+body.native .rz.r{top:30px;right:0;bottom:14px;width:6px;cursor:ew-resize}body.native .rz.l{top:30px;left:0;bottom:14px;width:6px;cursor:ew-resize}
+body.native .rz.b{left:14px;right:14px;bottom:0;height:6px;cursor:ns-resize}
+body.native .rz.rb{right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize}body.native .rz.lb{left:0;bottom:0;width:16px;height:16px;cursor:nesw-resize}
+#cmd{display:flex;gap:6px;margin:6px 0 8px}#cmd input{flex:1;min-width:0;font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1.5px solid #444ce7;background:var(--card,#fff);color:inherit}
+#cmd button{font:inherit;font-size:13px;font-weight:600;padding:0 12px;border-radius:10px;border:0;background:#444ce7;color:#fff;cursor:pointer}
+#cmdout{display:none;margin:0 0 10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(68,76,231,.35);background:rgba(68,76,231,.06);font-size:13px;line-height:1.45}
+#cmdout.on{display:block}#cmdout ul{margin:6px 0 6px 18px;padding:0}#cmdout .warn{color:#b54708}#cmdout .bad{color:#d92d20}
+#cmdout .btns{display:flex;gap:6px;margin-top:8px}#cmdout .btns button{font:inherit;font-size:13px;padding:6px 12px;border-radius:9px;border:1px solid rgba(0,0,0,.15);background:transparent;color:inherit;cursor:pointer}
+#cmdout .btns .go{background:#444ce7;border-color:#444ce7;color:#fff;font-weight:600}
+
+/* Rep tool: always the dark look, sized for a thin window. */
+:root{--bg:#0f1216;--card:#171b22;--ink:#e8ede9;--muted:#8b93a0;--line:#262c35;--accent:#8098f9;--gain:#47cd89;--gainbg:#0e2a1c;--off:#1d222a;color-scheme:dark}
+main{max-width:520px;padding:0 12px 120px}h1{font-size:18px}
+.wbar2{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:8px;height:34px;margin:0 -12px 8px;padding:0 12px;background:#444ce7;color:#fff}
+.wbar2 .wtitle{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;flex:1}
+.wbar2 button{all:unset;cursor:pointer;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:7px;background:rgba(255,255,255,.18)}
+.wbar2 button:hover{background:rgba(255,255,255,.3)}
+.gate{max-width:300px;margin:60px auto;text-align:center}.gate p{color:var(--muted)}
+.gate input{width:100%;font:inherit;font-size:18px;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:center;margin:10px 0}
+.gate button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;padding:11px;border-radius:12px;background:#444ce7;color:#fff;font-weight:700;text-align:center}
+#reqs{margin-top:16px}#reqs h4{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:0 2px 6px}
+#reqs .r{padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid var(--line);margin-bottom:6px;font-size:13px}
+#reqs .r small{color:var(--muted)}#reqs ul{margin:4px 0 0 16px;padding:0;font-size:12px;color:var(--muted)}
+.st{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px}.st.ok{background:var(--gainbg);color:var(--gain)}.st.wait{background:#3a2a10;color:#f5a524}.st.bad{background:#3b1a18;color:#f97066}.st.pick{background:#23264a;color:#8b91ff}
+#reqs .pk{all:unset;cursor:pointer;display:inline-block;font-size:12.5px;padding:4px 9px;border-radius:8px;border:1px solid var(--accent);color:var(--accent);margin:5px 5px 0 0}
+.pop{margin:10px 0 0;padding:9px 11px;border-radius:11px;border:1px dashed var(--line);font-size:12px;color:var(--muted)}
+#nachosen{font-size:12.5px;color:var(--gain);margin-top:6px}
+#sheet{top:34px}::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:#2a303a;border-radius:3px}::-webkit-scrollbar-track{background:transparent}
+
+</style>
+</head>
+<body class="half widget">
+<main id="app"></main>
+<div id="bar"><textarea id="msg" spellcheck="false"></textarea><div class="row"><button id="clear">Clear</button><button id="copy">Copy</button></div></div>
+<div id="foot" style="display:none"><button id="openbook">＋ Book a job</button><button id="openquote" class="alt">＋ Quote</button><button id="openna" class="alt">No answer</button></div>
+<div id="sheet">
+  <div class="kind"><button data-k="job" class="on">Book a job</button><button data-k="quote">Quote</button><button data-k="na">No answer</button></div>
+  <div id="napanel"><div class="hint" style="margin-top:8px">Just called someone and they didn't pick up? Type their name and hit enter. It goes in GHL with the time and moves them along the no-answer stages. <b>Do not call</b> moves them to Don't Contact Again instead.</div>
+  <div class="narow"><input id="naname" placeholder="Their name, e.g. Andrea Turvey" autocomplete="off"><button id="nasend">Send</button><button id="nadnc" style="background:#d92d20">Do not call</button></div><div id="nasugg"></div><div id="nachosen"></div>
+  <div class="acts"><button id="naclose">Close</button></div></div>
+  <div class="hint forj" style="margin-top:8px">Fill this in when a client says yes. Press Send: the office computer books it within about 5 minutes.</div>
+  <div class="hint forq" style="margin-top:8px">They want a quote: a visit on the quoting calendar, or an online quote with no visit.</div>
+  <label>Notes from the call</label><textarea id="crew" rows="4" placeholder="Type as you talk: their name and suburb first and I'll find them in GHL. Then what they want, access, pets, gate code…"></textarea><div id="sugg"></div><div class="autod" id="autod"></div>
+  <div id="picked"></div>
+  <div id="who"><label>Client</label><input id="name" placeholder="Full name">
+  <div class="two"><div><label>Phone</label><input id="phone" inputmode="tel"></div><div><label>Email</label><input id="email" inputmode="email"></div></div>
+  <div class="two"><div><label>Street</label><input id="street" placeholder="24 Wand Street"></div><div><label>Suburb</label><input id="suburb" placeholder="Nundah"></div></div></div>
+  <label class="opt" style="margin-top:8px"><input type="checkbox" id="addrtbc"><span><b>Address not confirmed yet</b><small>Put something general in for now and text them for it in GHL. When they reply with it, the contact and booking are fixed for you.</small></span></label>
+  <label><span class="forj" style="display:inline">Services</span><span class="forq">What they want quoted (prices optional)</span> <span class="tot" id="tot"></span></label><div id="svcs"></div><button class="lnk" id="addsvc">+ Add a service</button>
+  <div class="two visit"><div><label>Day</label><input id="dtext" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><input id="date" type="hidden"><div id="calpop"></div><div class="dsub" id="dsub"></div></div><div class="forq"><label>Time</label><input id="qtime" type="time" step="900" value="09:00"></div><div class="forj"><label>Start</label><select id="time"><option value="07:30">7:30am</option><option value="12:30">12:30pm</option><option value="08:00">8:00am</option><option value="09:00">9:00am</option><option value="10:00">10:00am</option><option value="11:00">11:00am</option><option value="13:00">1:00pm</option><option value="14:00">2:00pm</option></select></div>
+  <div class="forq"><label>Length</label><select id="qmins"><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option></select></div>
+  <div class="forj"><label>Length</label><select id="mins"><option value="270">Half day</option><option value="510">Full day</option><option value="120">2 hours</option><option value="180">3 hours</option></select></div></div>
+  <div class="forq"><label>Booking</label>
+  <label class="opt"><input type="radio" name="qkind" value="quote" checked><span><b>In-person quote appointment</b><small>On the quoting calendar for Phoenix. GHL texts them the appointment confirmation, the guide, and a reminder the day before.</small></span></label>
+  <label class="opt"><input type="radio" name="qkind" value="online"><span><b>Online quote</b><small>No visit. A draft quote (when you've put prices in) waits for Tim to check and send. Nothing goes to them yet.</small></span></label></div>
+  <div class="forj"><label>Booking</label>
+  <label class="opt"><input type="radio" name="mode" value="confirm" checked><span><b>Confirmed with the client</b><small>Goes in the calendar with nothing sent yet. Tim checks it and puts it on a ute, which texts them the confirmation.</small></span></label>
+  <label class="opt"><input type="radio" name="mode" value="hold"><span><b>Sold, day not confirmed</b><small>Held on the Draft calendar. Nothing is sent to them.</small></span></label></div>
+  <div id="pv"></div>
+  <div class="acts"><button id="cancel">Close</button><button id="book" class="go">Send</button></div>
+  <div id="reqs"></div>
+</div>
+<div id="toast"></div>
+<script>
+'use strict';
+const AGENT_URL = 'https://script.google.com/macros/s/AKfycbyMIYiA5qEPeFXfRgMj3Unh-bh1P6zUdZ4OL-j77nkdjcgD3kngs49trjCjI092gy-UXw/exec';
+const K = { code: 'dript_rep_code', page: 'dript_rep_page', sent: 'dript_rep_widget_sent' };
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400); };
+const SERVICES = [['house', 'House wash'], ['roof', 'Roof soft wash'], ['roofbio', 'Roof biocide'], ['pressure', 'Pressure clean'], ['windows', 'Exterior windows'], ['gutter', 'Gutter clean'], ['solar', 'Solar panel clean'], ['other', 'Other']];
+const POPPED = !!window.opener || new URLSearchParams(location.search).has('popped');
+let page = load(K.page, null);
+
+// ---------- loading ----------
+async function refresh(quiet) {
+  if (!load(K.code, '')) return render();
+  if (!quiet) toast('Loading…');
+  try {
+    const res = await fetch(AGENT_URL, { method: 'POST', body: JSON.stringify({ action: 'repCalls', code: load(K.code, '') }) });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || 'Rejected');
+    if (!out.data) throw new Error('Nothing here yet: the office computer hasn’t sent your page');
+    page = Object.assign({}, out.data, { calls: undefined });
+    save(K.page, page);
+    if (!quiet) toast('Up to date');
+  } catch (err) {
+    if (/code/i.test(String(err))) { localStorage.removeItem(K.code); page = null; toast('Wrong code'); }
+    else toast(page ? 'Offline: showing the last saved times' : String(err.message || err));
+  }
+  render(); drawReqs();
+}
+
+// ---------- the free slots (same as Tim's widget) ----------
+function weekLabel(date, first) {
+  const monday = (d) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10); };
+  const w = monday(date), w0 = monday(first);
+  const diff = Math.round((Date.parse(w) - Date.parse(w0)) / (7 * 86400000));
+  const nice = new Date(w + 'T12:00:00Z').toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return diff === 0 ? 'This week' : diff === 1 ? 'Next week' : 'Week of ' + nice;
+}
+function dayRow(d) {
+  const [num, mon] = d.label.split(' ');
+  const anyFree = d.slots.some((s) => s.free.length);
+  const chips = d.blocked ? '<span class="none">' + esc(d.blocked) + '</span>'
+    : !anyFree ? '<span class="none">Booked out</span>'
+    : d.slots.map((s) => s.free.length
+      ? '<button class="chip ' + s.key + '" data-k="' + s.key + '" data-day="' + esc(d.long) + '" data-time="' + esc(s.time) + '" data-sort="' + esc(s.start) + '">'
+        + '<b>' + (s.key === 'day' ? 'Full day' : esc(s.time)) + '</b><small>' + (s.key === 'day' ? '7:30am–4pm' : s.key === 'am' ? 'Morning' : 'Afternoon') + ' · ' + s.free.length + ' ute' + (s.free.length === 1 ? '' : 's') + '</small></button>'
+      : '<span class="chip off ' + s.key + '" data-k="' + s.key + '"><b>' + (s.key === 'day' ? 'Full day' : esc(s.time)) + '</b><small>Taken</small></span>').join('');
+  return '<div class="day' + (anyFree && !d.blocked ? '' : ' full') + '"><div class="date"><span class="wd">' + esc(d.weekday) + '</span><span class="dn">' + esc(num) + '</span><span class="mo">' + esc(mon || '') + '</span></div><div class="chips">' + chips + '</div></div>';
+}
+function render() {
+  const app = $('#app');
+  const bar = '<div class="wbar2"><span class="wtitle">Dript · Free slots</span>' + (POPPED ? '' : '<button id="popout" title="Open as its own small window">⧉ Pop out</button>') + (load(K.code, '') ? '<button id="out" title="Sign out">Sign out</button>' : '') + '</div>';
+  if (!load(K.code, '')) {
+    $('#foot').style.display = 'none';
+    app.innerHTML = bar + '<div class="gate"><h1>Booking tool</h1><p>Enter your code to open it.</p><input type="password" id="code" autocomplete="off" inputmode="numeric" placeholder="Your code"><button id="go">Open</button></div>';
+    const go = () => { save(K.code, $('#code').value.trim()); refresh(false); };
+    $('#go').onclick = go; $('#code').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    hookBar(); return;
+  }
+  $('#foot').style.display = '';
+  const days = (page && page.widget && page.widget.slots) || [];
+  const first = days[0] ? days[0].date : '';
+  let body = '', week = '';
+  for (const d of days) { const w = weekLabel(d.date, first); if (w !== week) { body += '<h2>' + esc(w) + '</h2>'; week = w; } body += dayRow(d); }
+  const next = days.flatMap((d) => d.slots.filter((s) => s.key !== 'day' && s.free.length).map((s) => ({ d, s })))[0];
+  const upd = page && page.generatedAt ? new Date(page.generatedAt).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' }) : '';
+  app.innerHTML = bar + '<header><div><h1>Free slots</h1><div class="sub">' + (upd ? 'From the ute calendars in GHL · updated ' + esc(upd) : 'Loading…') + '</div></div><div class="tools"><button id="refresh">↻ Refresh</button></div></header>'
+    + (next ? '<div class="next"><span class="dot"></span><div><b>Next free: ' + esc(next.d.long) + ', ' + esc(next.s.time) + '</b><br><span>' + next.s.free.length + ' ute' + (next.s.free.length === 1 ? '' : 's') + ' free that ' + (next.s.key === 'am' ? 'morning' : 'afternoon') + '</span></div></div>' : '')
+    + '<div class="seg"><button data-v="half" class="' + (document.body.classList.contains('whole') ? '' : 'on') + '">Half days</button><button data-v="whole" class="' + (document.body.classList.contains('whole') ? 'on' : '') + '">Full days</button></div>'
+    + (body || '<p class="empty">No free times yet.</p>')
+    + (POPPED ? '' : '<div class="pop">Tip: press <b>⧉ Pop out</b> for a thin window you can park anywhere on your screen. Or drag this tab out of Chrome and make the window narrow.</div>');
+  hookBar();
+  document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x === b));
+    document.body.classList.toggle('half', b.dataset.v === 'half'); document.body.classList.toggle('whole', b.dataset.v === 'whole');
+    document.querySelectorAll('.chip.sel').forEach((c) => c.classList.remove('sel')); write();
+  });
+  document.querySelectorAll('button.chip').forEach((c) => c.onclick = () => { c.classList.toggle('sel'); write(); });
+  $('#refresh').onclick = () => refresh(false);
+}
+function hookBar() {
+  const p = $('#popout'); if (p) p.onclick = () => {
+    const w = window.open(location.pathname + '?popped=1', 'dript-tool', 'popup=yes,width=400,height=780,left=' + Math.max(0, screen.availWidth - 420) + ',top=40');
+    if (!w) toast('Chrome blocked the pop-out: allow pop-ups for this site, or drag the tab out instead');
+  };
+  const o = $('#out'); if (o) o.onclick = () => { ['dript_rep_code', 'dript_rep_page', 'dript_rep_widget_sent'].forEach((k) => localStorage.removeItem(k)); page = null; render(); };
+}
+// The line for the client, in Tim's words.
+function write() {
+  const sel = [...document.querySelectorAll('.chip.sel')].sort((a, b) => a.dataset.sort.localeCompare(b.dataset.sort));
+  $('#bar').classList.toggle('on', sel.length > 0);
+  if (!sel.length) return;
+  const parts = sel.map((c) => c.dataset.day + (c.dataset.k === 'day' ? ' (full day, starting 7:30am)' : ' at ' + c.dataset.time));
+  const list = parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ' or ' + parts[parts.length - 1];
+  $('#msg').value = parts.length === 1 ? 'I can lock you in for ' + list + '. Does that work for you?' : 'I can lock you in for ' + list + '. Which one suits you best?';
+}
+$('#clear').onclick = () => { document.querySelectorAll('.chip.sel').forEach((c) => c.classList.remove('sel')); write(); };
+$('#copy').onclick = async () => { const t = $('#msg'); try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand('copy'); t.blur(); } toast('Copied'); };
+
+// ---------- the form ----------
+let person = null, busy = false, manualDate = false, manualTime = false;
+const notThem = new Set();
+function svcRow(k = 'house', price = '', label = '') {
+  const d = document.createElement('div'); d.className = 'svc';
+  const show = (v) => v === 'other' || v === 'pressure';
+  d.innerHTML = '<select>' + SERVICES.map(([v, l]) => '<option value="' + v + '"' + (v === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>'
+    + '<input class="lbl" placeholder="What is it?" value="' + esc(label) + '" style="display:' + (show(k) ? 'block' : 'none') + '">'
+    + '<input class="pr" inputmode="numeric" placeholder="$ price" value="' + esc(price) + '"><button class="x" title="Remove">✕</button>';
+  d.querySelector('select').onchange = (e) => { const v = e.target.value, l = d.querySelector('.lbl'); l.style.display = show(v) ? 'block' : 'none'; l.placeholder = v === 'pressure' ? 'Driveway, paths…' : 'What is it?'; total(); };
+  d.querySelector('.x').onclick = () => { d.remove(); total(); };
+  d.querySelectorAll('input').forEach((i) => i.oninput = total);
+  $('#svcs').appendChild(d);
+}
+const lines = () => [...document.querySelectorAll('.svc')].map((d) => ({ service: d.querySelector('select').value, label: d.querySelector('.lbl').value.trim() || undefined, price: Number(d.querySelector('.pr').value.replace(/[^0-9.]/g, '')) || 0 }));
+function total() { const t = lines().reduce((a, l) => a + l.price, 0); $('#tot').textContent = t ? '$' + t.toLocaleString('en-AU') : ''; }
+$('#addsvc').onclick = () => svcRow('house');
+const quoteMode = () => $('#sheet').classList.contains('qv');
+function setKind(k) {
+  $('#sheet').classList.toggle('qv', k === 'quote'); $('#sheet').classList.toggle('na', k === 'na');
+  if (k === 'na') setTimeout(() => $('#naname').focus(), 30);
+  document.querySelectorAll('.kind button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
+  syncQkind();
+}
+function syncQkind() {
+  const online = quoteMode() && document.querySelector('input[name=qkind]:checked').value === 'online';
+  $('#sheet').classList.toggle('online', online);
+  $('#book').textContent = !quoteMode() ? 'Send' : online ? 'Send online quote' : 'Book the visit';
+}
+document.querySelectorAll('input[name=qkind]').forEach((r) => r.addEventListener('change', syncQkind));
+document.querySelectorAll('.kind button').forEach((b) => b.onclick = () => setKind(b.dataset.k));
+function openSheet(k) {
+  setKind(k);
+  if (!document.querySelector('.svc')) svcRow();
+  const one = [...document.querySelectorAll('.chip.sel')];
+  if (k === 'job' && one.length === 1) { const st = one[0].dataset.sort; setDate(st.slice(0, 10)); $('#time').value = st.slice(11, 16); $('#mins').value = one[0].dataset.k === 'day' ? '510' : '240'; }
+  $('#sheet').classList.add('on'); $('#sheet').scrollTop = 0; drawReqs(); if (k !== 'na') $('#crew').focus();
+}
+$('#openbook').onclick = () => openSheet('job'); $('#openquote').onclick = () => openSheet('quote'); $('#openna').onclick = () => openSheet('na');
+$('#cancel').onclick = () => $('#sheet').classList.remove('on'); $('#naclose').onclick = () => $('#sheet').classList.remove('on');
+
+// Day in Australian format, with a Monday-first calendar under the box.
+const brisToday = () => new Date(Date.now() + 10 * 3600000).toISOString().slice(0, 10);
+function setDate(iso) { $('#date').value = iso || ''; $('#dtext').value = iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : ''; showDay(); }
+function showDay() { const iso = $('#date').value; $('#dsub').textContent = iso ? new Date(iso + 'T12:00:00+10:00').toLocaleDateString('en-AU', { timeZone: 'Australia/Brisbane', weekday: 'long', day: 'numeric', month: 'long' }) : ($('#dtext').value.trim() ? 'Type it as day/month, e.g. 9/12' : ''); }
+let calMonth = null;
+function drawCal() {
+  const today = brisToday(), sel = $('#date').value, [y, m] = calMonth, pad = (n) => String(n).padStart(2, '0');
+  const first = new Date(Date.UTC(y, m, 1)), days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), lead = (first.getUTCDay() + 6) % 7;
+  let h = '<div class="cm"><button data-mv="-1">‹</button><span>' + first.toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' }) + '</span><button data-mv="1">›</button></div><div class="cg">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => '<b>' + d + '</b>').join('') + '<span></span>'.repeat(lead);
+  for (let d = 1; d <= days; d++) { const iso = y + '-' + pad(m + 1) + '-' + pad(d); h += '<button data-d="' + iso + '" class="' + (iso === today ? 't ' : '') + (iso === sel ? 's' : '') + '"' + (iso < today ? ' disabled' : '') + '>' + d + '</button>'; }
+  $('#calpop').innerHTML = h + '</div>';
+  $('#calpop').querySelectorAll('[data-mv]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); calMonth = [calMonth[0] + Math.floor((calMonth[1] + +b.dataset.mv) / 12), (calMonth[1] + +b.dataset.mv + 12) % 12]; drawCal(); });
+  $('#calpop').querySelectorAll('[data-d]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); manualDate = true; setDate(b.dataset.d); $('#calpop').classList.remove('on'); });
+}
+function openCal() { const iso = $('#date').value || brisToday(); calMonth = [+iso.slice(0, 4), +iso.slice(5, 7) - 1]; drawCal(); $('#calpop').classList.add('on'); }
+$('#dtext').addEventListener('click', openCal); $('#dtext').addEventListener('focus', openCal);
+document.addEventListener('mousedown', (e) => { if (!e.target.closest('#calpop') && e.target.id !== 'dtext') $('#calpop').classList.remove('on'); });
+$('#dtext').addEventListener('input', () => {
+  manualDate = true;
+  const m = $('#dtext').value.trim().match(/^(\d{1,2})[\/.\-\s](\d{1,2})(?:[\/.\-\s](\d{2,4}))?$/);
+  let iso = '';
+  if (m) {
+    const d = +m[1], mo = +m[2], today = brisToday(), pad = (n) => String(n).padStart(2, '0');
+    let y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : +today.slice(0, 4);
+    if (!m[3] && y + '-' + pad(mo) + '-' + pad(d) < today) y++;
+    const t = new Date(Date.UTC(y, mo - 1, d));
+    if (t.getUTCMonth() === mo - 1 && t.getUTCDate() === d) iso = y + '-' + pad(mo) + '-' + pad(d);
+  }
+  $('#date').value = iso; showDay();
+});
+$('#qtime').addEventListener('input', () => { manualTime = true; }); $('#time').addEventListener('change', () => { manualTime = true; });
+
+// Notes fill the form (day, time, quote visit / online) and find the client among recent GHL leads.
+const WD = { sun: 0, sunday: 0, mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2, wed: 3, weds: 3, wednesday: 3, thu: 4, thur: 4, thurs: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6 };
+const MO = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+function notesDate(t) {
+  const today = brisToday(), pad = (n) => String(n).padStart(2, '0');
+  const add = (n) => new Date(Date.parse(today + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const ymd = (d, mo, y) => { if (!y) { y = +today.slice(0, 4); if (y + '-' + pad(mo) + '-' + pad(d) < today) y++; } else if (y < 100) y += 2000; const x = new Date(Date.UTC(y, mo - 1, d)); return x.getUTCMonth() === mo - 1 ? y + '-' + pad(mo) + '-' + pad(d) : null; };
+  if (/\btoday\b|\btonight\b|\bthis (arvo|afternoon|morning|evening)\b/.test(t)) return today;
+  if (/\b(tomorrow|tmrw|tmr|tomoz|tomorow)\b/.test(t)) return add(1);
+  let m = t.match(/\b(\d{1,2})[\/.](\d{1,2})(?:[\/.](\d{2,4}))?\b/); if (m) return ymd(+m[1], +m[2], m[3] ? +m[3] : 0);
+  m = t.match(/\b(\d{1,2})(?:st|nd|rd|th)?(?: of)? (jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\b/); if (m) return ymd(+m[1], MO[m[2]], 0);
+  m = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]* (\d{1,2})(?:st|nd|rd|th)?\b/); if (m) return ymd(+m[2], MO[m[1]], 0);
+  m = t.match(/\b(?:next |this )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues?|weds?|thu(?:rs?)?|fri|sat)\b/);
+  if (m) { const want = WD[m[1]], now = new Date(today + 'T12:00:00Z').getUTCDay(); let n = (want - now + 7) % 7; if (n === 0) n = 7; return add(n); }
+  m = t.match(/\b(\d{1,2})(st|nd|rd|th)\b/); if (m) { const mo = +today.slice(5, 7), d = +m[1]; return (today.slice(0, 7) + '-' + pad(d)) >= today ? ymd(d, mo, +today.slice(0, 4)) : ymd(d, mo % 12 + 1, mo === 12 ? +today.slice(0, 4) + 1 : +today.slice(0, 4)); }
+  return null;
+}
+function notesTime(t) {
+  let m = t.match(/\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b/);
+  if (m) { let h = +m[1] % 12; if (m[3] === 'pm') h += 12; return String(h).padStart(2, '0') + ':' + (m[2] || '00'); }
+  m = t.match(/\b(\d{1,2}):(\d{2})\b/); if (m && +m[1] < 24) return m[1].padStart(2, '0') + ':' + m[2];
+  return null;
+}
+function fromNotes() {
+  const t = $('#crew').value.toLowerCase(); const said = [];
+  if (/online quote|quote online|email (a|the|them a|them the) quote|quote (by|over) email/.test(t)) { if (!quoteMode()) setKind('quote'); document.querySelector('input[name=qkind][value=online]').checked = true; syncQkind(); said.push('online quote'); }
+  else if (/quote (appt|appointment|visit)|in[- ]person|come (out|round|around)|site visit|\bquote (at|on|for) /.test(t)) { if (!quoteMode()) setKind('quote'); document.querySelector('input[name=qkind][value=quote]').checked = true; syncQkind(); said.push('quote visit'); }
+  const d = notesDate(t);
+  if (d && !manualDate) { setDate(d); said.push($('#dsub').textContent); }
+  const hm = notesTime(t);
+  if (hm && !manualTime) {
+    if (quoteMode()) $('#qtime').value = hm;
+    else { if (![...$('#time').options].some((o) => o.value === hm)) $('#time').add(new Option(hm, hm)); $('#time').value = hm; }
+    said.push(new Date('2000-01-01T' + hm + ':00').toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }));
+  }
+  $('#autod').textContent = said.length ? 'From your notes: ' + said.join(' · ') : '';
+}
+const people = () => (page && page.widget && page.widget.people) || [];
+const words = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);
+const STOP = new Set(['quote', 'appt', 'appointment', 'today', 'tomorrow', 'house', 'roof', 'wash', 'clean', 'the', 'and', 'for', 'with', 'at', 'on', 'in', 'pm', 'am', 'mrs', 'mr', 'ms', 'st', 'rd', 'street', 'road']);
+function scorePerson(note, p) {
+  const nw = new Set(words(note).filter((w) => w.length >= 2 && !STOP.has(w)));
+  const [first, ...rest] = words(p.name), why = [];
+  if (first && nw.has(first)) why.push('first name');
+  if (rest.length && rest.some((w) => nw.has(w))) why.push('last name');
+  if (p.suburb && words(p.suburb).every((w) => nw.has(w))) why.push('suburb');
+  const sn = words(p.street.replace(/^[\d\s\/a-z-]*?\d+[a-z]?\s+/i, ''))[0];
+  if (sn && sn.length > 2 && nw.has(sn)) why.push('street');
+  let score = why.length;
+  const digits = (note.match(/\d[\d\s]{7,}/g) || []).map((x) => x.replace(/\D/g, '').slice(-9));
+  if (p.phone && digits.some((d) => d.length >= 8 && p.phone.replace(/\D/g, '').endsWith(d))) { why.push('phone'); score += 2; }
+  return { p, score, why };
+}
+function guess() {
+  if (person) { $('#sugg').innerHTML = ''; return; }
+  const n = $('#crew').value.trim(); if (n.length < 3) { $('#sugg').innerHTML = ''; return; }
+  const scored = people().filter((p) => !notThem.has(p.id)).map((p) => scorePerson(n, p)).filter((s) => s.score > 0).sort((a, b) => b.score - a.score);
+  if (scored[0] && scored[0].score >= 2 && (!scored[1] || scored[0].score > scored[1].score)) return pick(scored[0].p, 'matched from your notes (' + scored[0].why.join(' + ') + ')');
+  const list = scored.slice(0, 5);
+  $('#sugg').innerHTML = list.length ? '<div class="h">In GHL, is it one of these?</div>' + list.map((s, i) => '<button data-i="' + i + '"><b>' + esc(s.p.name) + '</b> <small>' + esc([[s.p.street, s.p.suburb].filter(Boolean).join(', '), s.p.phone].filter(Boolean).join(' · ')) + ' · ' + esc(s.why.join(', ')) + '</small></button>').join('') : '';
+  $('#sugg').querySelectorAll('button').forEach((b) => b.onclick = () => pick(list[+b.dataset.i].p, 'from GHL'));
+}
+function showWho(on) { $('#who').classList.toggle('hide', !on); }
+function pick(p, why) {
+  person = p; $('#sugg').innerHTML = '';
+  $('#name').value = p.name || ''; $('#phone').value = (p.phone || '').replace(/^\+61/, '0'); $('#email').value = p.email || ''; $('#street').value = p.street || ''; $('#suburb').value = p.suburb || '';
+  const missing = [!$('#street').value && 'street', !$('#suburb').value && 'suburb', !$('#phone').value && !$('#email').value && 'phone or email'].filter(Boolean);
+  $('#picked').classList.add('on');
+  $('#picked').innerHTML = '<b>✓ ' + esc(p.name) + '</b> <small>' + esc(why) + '</small><br>' + esc([p.street, p.suburb].filter(Boolean).join(', ') || 'No address in GHL') + '<br><small>' + esc([$('#phone').value, $('#email').value].filter(Boolean).join(' · ') || 'No phone or email') + '</small><br>'
+    + (missing.length ? '<span style="color:#f97066">GHL has no ' + esc(missing.join(', ')) + ': fill it in below.</span><br>' : '')
+    + '<button class="lnk" id="editwho">Edit details</button> · <button class="lnk" id="unlink">Not them</button>';
+  showWho(missing.length > 0);
+  $('#editwho').onclick = () => showWho(true);
+  $('#unlink').onclick = () => { notThem.add(p.id); person = null; $('#picked').classList.remove('on'); ['#name', '#phone', '#email', '#street', '#suburb'].forEach((k) => $(k).value = ''); showWho(true); };
+}
+let ft = 0, gt = 0;
+$('#crew').addEventListener('input', () => { clearTimeout(ft); clearTimeout(gt); ft = setTimeout(fromNotes, 400); gt = setTimeout(guess, 700); });
+
+// ---------- sending ----------
+function sentList() { return load(K.sent, []); }
+async function sendReq(req) {
+  const id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const edit = { id, key: '__widget:' + page.rep.id, at: new Date().toISOString(), note: JSON.stringify(req) };
+  const res = await fetch(AGENT_URL, { method: 'POST', body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit }) });
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error || 'Not sent');
+  save(K.sent, [{ id, at: edit.at, kind: req.kind, client: req.name }].concat(sentList()).slice(0, 40));
+  drawReqs();
+}
+function resetForm() {
+  person = null; notThem.clear(); manualDate = false; manualTime = false;
+  ['#name', '#phone', '#email', '#street', '#suburb', '#crew'].forEach((k) => $(k).value = '');
+  $('#picked').classList.remove('on'); showWho(true); $('#sugg').innerHTML = ''; $('#autod').textContent = ''; $('#addrtbc').checked = false;
+  $('#svcs').innerHTML = ''; svcRow(); total(); setDate(''); $('#pv').classList.remove('on');
+}
+$('#book').onclick = async () => {
+  if (busy) return;
+  const online = quoteMode() && document.querySelector('input[name=qkind]:checked').value === 'online';
+  const kind = quoteMode() ? (online ? 'online' : 'quote') : 'job';
+  const ls = lines().filter((l) => l.price > 0 || kind === 'quote');
+  const f = { name: $('#name').value.trim(), phone: $('#phone').value.trim(), email: $('#email').value.trim(), street: $('#street').value.trim(), suburb: $('#suburb').value.trim() };
+  const miss = [];
+  if (!f.name) miss.push('their name'); if (!f.phone && !f.email) miss.push('a phone or email'); if (!f.street || !f.suburb) miss.push('street and suburb');
+  if (!ls.length) miss.push('a service'); if ((kind === 'job' || kind === 'online') && ls.some((l) => !l.price)) miss.push('a price on every service');
+  if (kind !== 'online' && !$('#date').value) miss.push('the day');
+  if (miss.length) { $('#pv').classList.add('on'); $('#pv').innerHTML = '<div class="bad"><b>Still need</b><ul>' + miss.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>'; return; }
+  busy = true; $('#book').textContent = 'Sending…';
+  try {
+    await sendReq(Object.assign({ kind, ghlId: person ? person.id : undefined, lines: ls, notes: $('#crew').value.trim(), tbc: $('#addrtbc').checked, date: $('#date').value,
+      time: quoteMode() ? $('#qtime').value : $('#time').value, minutes: Number(quoteMode() ? $('#qmins').value : $('#mins').value),
+      confirm: !quoteMode() && document.querySelector('input[name=mode]:checked').value === 'confirm' }, f));
+    $('#pv').classList.add('on'); $('#pv').innerHTML = '<b>✓ Sent: ' + esc(f.name) + '</b><br><small>The office computer books it within about 5 minutes. The result shows under Your requests.</small>';
+    resetForm(); $('#pv').classList.add('on');
+  } catch (e) { $('#pv').classList.add('on'); $('#pv').innerHTML = '<div class="bad"><b>' + esc(e.message) + '</b></div>'; }
+  busy = false; syncQkind();
+};
+
+// No answer / do not call: type a name; suggestions only select (the buttons send).
+let naChosen = null;
+async function naSend(kind, name, ghlId) {
+  name = (name || '').trim(); if (name.length < 3) { toast('Type their name'); return; }
+  if (!ghlId && naChosen && naChosen.name === name) ghlId = naChosen.id;
+  try { await sendReq({ kind, name, ghlId }); toast('Sent'); $('#naname').value = ''; naChosen = null; $('#nasugg').innerHTML = ''; $('#nachosen').textContent = ''; }
+  catch (e) { toast(e.message); }
+}
+$('#naname').addEventListener('input', () => {
+  naChosen = null; $('#nachosen').textContent = '';
+  const w = words($('#naname').value); if (!w.length || $('#naname').value.trim().length < 2) { $('#nasugg').innerHTML = ''; return; }
+  const hits = people().filter((p) => { const pw = words(p.name); return w.every((x) => pw.some((y) => y.startsWith(x))); }).slice(0, 6);
+  $('#nasugg').innerHTML = hits.length ? '<div class="h" style="font-size:11.5px;color:var(--muted);padding:6px 2px 2px">In GHL</div>' + hits.map((p, i) => '<button data-i="' + i + '" style="all:unset;display:block;cursor:pointer;padding:6px 9px;border-radius:8px;font-size:13px"><b>' + esc(p.name) + '</b> <small style="color:var(--muted)">' + esc([p.suburb, p.phone].filter(Boolean).join(' · ')) + '</small></button>').join('') : '';
+  $('#nasugg').querySelectorAll('button').forEach((b) => b.onclick = () => { naChosen = hits[+b.dataset.i]; $('#naname').value = naChosen.name; $('#nasugg').innerHTML = ''; $('#nachosen').textContent = '✓ ' + naChosen.name + (naChosen.suburb ? ' · ' + naChosen.suburb : '') + ': now press Send or Do not call'; });
+});
+$('#naname').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); naSend('noanswer', $('#naname').value); } });
+$('#nasend').onclick = () => naSend('noanswer', $('#naname').value);
+$('#nadnc').onclick = () => naSend('dnc', $('#naname').value);
+
+// Your requests: waiting ones from this browser, results from the office computer.
+function drawReqs() {
+  const el = $('#reqs'); if (!el || !page) return;
+  const done = (page.widget && page.widget.requests) || [];
+  const byId = new Map(done.map((r) => [r.id, r]));
+  const waiting = sentList().filter((s) => !byId.has(s.id) && Date.now() - Date.parse(s.at) < 2 * 86400000);
+  const label = { job: 'Job', quote: 'Quote visit', online: 'Online quote', noanswer: 'No answer', dnc: 'Do not call' };
+  const t = (s) => new Date(s).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' });
+  const rows = waiting.map((s) => '<div class="r"><b>' + esc(s.client) + '</b> · ' + esc(label[s.kind] || s.kind) + '<span class="st wait">Waiting</span><br><small>Sent ' + esc(t(s.at)) + '</small></div>')
+    .concat(done.slice(0, 15).map((r) => '<div class="r"><b>' + esc(r.client) + '</b> · ' + esc(label[r.kind] || r.kind) + '<span class="st ' + (r.status === 'done' ? 'ok' : r.status === 'pick' ? 'pick' : 'bad') + '">' + (r.status === 'done' ? 'Done' : r.status === 'pick' ? 'Pick one' : 'Didn’t work') + '</span><br><small>' + esc(t(r.at)) + (r.summary ? ' · ' + esc(r.summary) : '') + '</small>'
+      + (r.error ? '<br><small style="color:#f97066">' + esc(r.error) + '</small>' : '') + (r.steps && r.steps.length ? '<ul>' + r.steps.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '')
+      + (r.picks ? r.picks.map((p, i) => '<button class="pk" data-r="' + esc(r.id) + '" data-i="' + i + '">' + esc(p.name) + (p.suburb ? ' · ' + esc(p.suburb) : '') + '</button>').join('') : '') + '</div>'));
+  el.innerHTML = '<h4>Your requests <button class="lnk" id="reqref" style="float:right;font-size:11px">↻</button></h4>' + (rows.length ? rows.join('') : '<small style="color:var(--muted)">Nothing sent yet</small>');
+  $('#reqref').onclick = () => refresh(false);
+  el.querySelectorAll('.pk').forEach((b) => b.onclick = () => { const r = byId.get(b.dataset.r); const p = r.picks[+b.dataset.i]; naSend(r.kind === 'dnc' ? 'dnc' : 'noanswer', p.name, p.id); });
+  if (waiting.length && !drawReqs.t) drawReqs.t = setTimeout(() => { drawReqs.t = null; refresh(true); }, 60000);
+}
+
+setKind('job');
+render();
+refresh(!!page);
+setInterval(() => { if (document.visibilityState === 'visible' && !document.querySelector('.chip.sel') && !$('#sheet').classList.contains('on')) refresh(true); }, 10 * 60 * 1000);
+</script>
+</body>
+</html>

@@ -219,7 +219,7 @@ async function sendReq(req) {
 function renderBook() {
   const body = document.getElementById('body');
   const tabs = [['free', 'Free times'], ['job', 'Book a job'], ['quote', 'Quote'], ['noanswer', 'No answer']];
-  body.innerHTML = `<div class="sub">${tabs.map(([k, l]) => `<button data-bk="${k}" class="${bk.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+  body.innerHTML = `<a href="rep-tool.html" target="dript-tool" style="display:block;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#444ce7;color:#fff;font-weight:700;text-decoration:none;text-align:center">⧉ Open the booking tool in its own window</a><div class="sub">${tabs.map(([k, l]) => `<button data-bk="${k}" class="${bk.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="bkbody"></div><h3 style="font-size:15px;margin:18px 0 8px">Your requests</h3><div class="rows" id="reqs"></div>
     <p class="hint">Requests go to the office computer, which books them within about 5 minutes. Tap ↻ to see the result.</p>`;
   body.querySelectorAll('[data-bk]').forEach(b => b.addEventListener('click', () => { bk.tab = b.dataset.bk; save(K.bk, bk.tab); renderBook(); }));
@@ -398,21 +398,24 @@ function hookNotes(kind) {
 function drawNa() {
   const el = document.getElementById('bkbody');
   el.innerHTML = `<div class="card"><div class="f"><label class="w">Who didn’t answer?<input id="na" placeholder="First and last name" value="${esc(bk.na)}" autocomplete="off"></label></div>
-    <button class="send" id="na-send">Log no answer</button><p class="hint">Adds a note in GHL with the time and moves them along the no-answer stages.</p></div>`;
+    <button class="send" id="na-send">Log no answer</button><button class="send" id="na-dnc" style="background:var(--red);margin-top:8px">Do not call</button><p class="hint">No answer adds a note in GHL with the time and moves them along the no-answer stages. Do not call moves them to Don’t Contact Again.</p></div>`;
+  let kind = 'noanswer', chosen = null;
   const go = async (name, ghlId) => {
     name = (name || '').trim(); if (name.length < 3) { toast('Type their name'); return; }
-    try { await sendReq({ kind: 'noanswer', name, ghlId }); bk.na = ''; toast('Sent'); renderBook(); } catch (err) { toast(String(err.message || err)); }
+    if (!ghlId && chosen && chosen.name === name) ghlId = chosen.id;
+    try { await sendReq({ kind, name, ghlId }); kind = 'noanswer'; bk.na = ''; toast('Sent'); renderBook(); } catch (err) { toast(String(err.message || err)); }
   };
   const na = document.getElementById('na');
   const box = document.createElement('div'); na.parentNode.appendChild(box);
   const sug = () => { const w = words(na.value); if (!w.length || na.value.trim().length < 2) { box.innerHTML = ''; return; }
     const hits = people().filter(p => { const pw = words(p.name); return w.every(x => pw.some(y => y.startsWith(x))); }).slice(0, 6);
     box.innerHTML = hits.map((p, i) => `<button class="pk" data-na="${i}">${esc(p.name)}${p.suburb ? ' · ' + esc(p.suburb) : ''}</button>`).join('');
-    box.querySelectorAll('[data-na]').forEach(b => b.onclick = () => go(hits[+b.dataset.na].name, hits[+b.dataset.na].id)); };
-  na.addEventListener('input', () => { bk.na = na.value; sug(); }); sug(); na.focus();
+    box.querySelectorAll('[data-na]').forEach(b => b.onclick = () => { chosen = hits[+b.dataset.na]; na.value = bk.na = chosen.name; box.innerHTML = '<div class="hint">✓ ' + esc(chosen.name) + (chosen.suburb ? ' · ' + esc(chosen.suburb) : '') + ': now press No answer or Do not call</div>'; }); };
+  na.addEventListener('input', () => { bk.na = na.value; chosen = null; sug(); }); sug(); na.focus();
   na.addEventListener('keydown', e => { if (e.key === 'Enter') go(na.value); });
-  document.getElementById('na-send').addEventListener('click', () => go(na.value));
-  window.pickNa = (name, id) => go(name, id);
+  document.getElementById('na-send').addEventListener('click', () => { kind = 'noanswer'; go(na.value); });
+  document.getElementById('na-dnc').addEventListener('click', () => { kind = 'dnc'; go(na.value); });
+  window.pickNa = (name, id, k) => { kind = k === 'dnc' ? 'dnc' : 'noanswer'; go(name, id); };
 }
 
 function drawReqs() {
@@ -420,13 +423,13 @@ function drawReqs() {
   const done = (page.widget && page.widget.requests) || [];
   const byId = new Map(done.map(r => [r.id, r]));
   const waiting = sentList().filter(s => !byId.has(s.id) && Date.now() - Date.parse(s.at) < 2 * 86400000);
-  const label = { job: 'Job', quote: 'Quote visit', online: 'Online quote', noanswer: 'No answer' };
+  const label = { job: 'Job', quote: 'Quote visit', online: 'Online quote', noanswer: 'No answer', dnc: 'Do not call' };
   const rows = waiting.map(s => `<div class="req"><b>${esc(s.client)}</b> · ${esc(label[s.kind] || s.kind)} <span class="tag amber">Waiting for the office computer</span><div class="s">Sent ${esc(fmtDT(s.at))}</div></div>`)
     .concat(done.map(r => `<div class="req"><b>${esc(r.client)}</b> · ${esc(label[r.kind] || r.kind)} <span class="tag ${r.status === 'done' ? 'green' : r.status === 'pick' ? 'blue' : 'red'}">${r.status === 'done' ? 'Done' : r.status === 'pick' ? 'Pick one' : 'Didn’t work'}</span>
       <div class="s">${esc(fmtDT(r.at))}${r.summary ? ' · ' + esc(r.summary) : ''}</div>
       ${r.error ? `<div class="s" style="color:var(--red)">${esc(r.error)}</div>` : ''}
       ${r.steps && r.steps.length ? `<ul>${r.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-      ${r.picks ? r.picks.map(p => `<button class="pk" onclick="pickNa(${esc(JSON.stringify(p.name))}, ${esc(JSON.stringify(p.id))})">${esc(p.name)}${p.suburb ? ' · ' + esc(p.suburb) : ''}</button>`).join('') : ''}</div>`));
+      ${r.picks ? r.picks.map(p => `<button class="pk" onclick="pickNa(${esc(JSON.stringify(p.name))}, ${esc(JSON.stringify(p.id))}, ${esc(JSON.stringify(r.kind))})">${esc(p.name)}${p.suburb ? ' · ' + esc(p.suburb) : ''}</button>`).join('') : ''}</div>`));
   el.innerHTML = rows.length ? rows.join('') : '<div class="empty">Nothing sent yet</div>';
   if (waiting.length && !drawReqs.t) drawReqs.t = setTimeout(() => { drawReqs.t = null; refresh(true); }, 60000);
 }
