@@ -59,6 +59,8 @@
   .add{padding:6px 10px;font-size:13px}
   .chk,.f label.chk{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
   .opts{display:flex;gap:8px;flex-wrap:wrap}.opts label{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:14px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--bg)}
+  .f .opts label{flex-direction:row;align-items:center}
+  #w-not{color:var(--brand)}
   .send{width:100%;font:inherit;font-weight:600;padding:12px;border-radius:12px;border:0;background:var(--brand);color:#fff;cursor:pointer;margin-top:12px}
   .send:disabled{opacity:.5}
   .hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
@@ -128,7 +130,7 @@ function render() {
   app.innerHTML = `
     <header><div class="brand">DRIP<span>T</span></div><div class="who">${esc(name)} · <a href="#" id="out" style="color:var(--muted)">sign out</a></div></header>
     <nav><button data-tab="stats" class="${view.tab === 'stats' ? 'on' : ''}">My stats</button><button data-tab="leads" class="${view.tab === 'leads' ? 'on' : ''}">My leads <b>${(page.myLeads || []).length}</b></button><button data-tab="book" class="${view.tab === 'book' ? 'on' : ''}">Book</button>
-      <button id="reload" aria-label="Refresh">↻</button><a class="calls" href="./calls.html?rep=1">Call list ›</a></nav>
+      <button id="reload" aria-label="Refresh">↻</button>${page.callList === false ? '' : '<a class="calls" href="./calls.html?rep=1">Call list ›</a>'}</nav>
     <div id="body"></div>
     <p class="meta">Updated ${esc(fmtDT(page.generatedAt))}. The office computer refreshes this through the day.</p>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { view.tab = b.dataset.tab; save(K.tab, view.tab); render(); }));
@@ -197,7 +199,7 @@ function renderLeads() {
 
 // ---- Book: free times, and requests the office computer books (rep-widget.ts in the agent) ----
 const SERVICES = [['house', 'House wash'], ['roof', 'Roof soft wash'], ['roofbio', 'Roof biocide'], ['pressure', 'Pressure clean'], ['windows', 'Exterior windows'], ['gutter', 'Gutter clean'], ['solar', 'Solar panel clean'], ['other', 'Other']];
-const bk = { tab: load(K.bk, 'free'), picked: [], halves: true, lines: [{ service: 'house', price: '' }], na: '' };
+const bk = { tab: load(K.bk, 'free'), picked: [], halves: true, lines: [{ service: 'house', price: '' }], na: '', person: null, notThem: new Set(), manualDate: false, manualTime: false };
 const aus = d => d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
 const ausShort = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
 const tomorrow = () => { const d = new Date(Date.now() + 10 * 3600000 + 86400000); return d.toISOString().slice(0, 10); };
@@ -263,7 +265,7 @@ function drawForm(kind) {
   const quote = kind === 'quote';
   const f = bk.form || {};
   el.innerHTML = `<div class="card"><div class="f">
-    <label class="w">Notes from the call<textarea id="w-notes">${esc(f.notes || '')}</textarea></label>
+    <label class="w">Notes from the call<textarea id="w-notes" placeholder="e.g. susan manners, quote appt thu 6pm">${esc(f.notes || '')}</textarea><span class="hint" id="w-auto"></span><div id="w-sugg"></div></label>
     ${quote ? `<div class="w opts"><label><input type="radio" name="qk" value="quote" ${bk.qk !== 'online' ? 'checked' : ''}> In-person quote appointment</label><label><input type="radio" name="qk" value="online" ${bk.qk === 'online' ? 'checked' : ''}> Online quote</label></div>` : ''}
     ${clientFields(f)}
     ${linesHtml(quote)}
@@ -283,6 +285,7 @@ function drawForm(kind) {
   const dt = document.getElementById('w-date'); if (dt) dt.addEventListener('input', () => { document.getElementById('w-day').textContent = aus(dt.value) + (dt.value ? ' (' + ausShort(dt.value) + ')' : ''); });
   document.getElementById('w-tbc').checked = !!f.tbc;
   document.getElementById('w-send').addEventListener('click', () => submitForm(kind));
+  hookNotes(kind);
 }
 function readForm() {
   const v = id => { const x = document.getElementById(id); return x ? x.value.trim() : ''; };
@@ -302,11 +305,94 @@ async function submitForm(kind) {
   const btn = document.getElementById('w-send'); btn.disabled = true; btn.textContent = 'Sending…';
   try {
     await sendReq({ kind: kind === 'quote' ? (online ? 'online' : 'quote') : 'job', name: f.name, phone: f.phone, email: f.email, street: f.street, suburb: f.suburb, tbc: f.tbc,
-      lines, date: f.date, time: f.time, minutes: f.minutes || (kind === 'quote' ? 30 : 240), confirm: f.confirm, notes: f.notes });
-    bk.form = null; bk.lines = [{ service: 'house', price: '' }];
+      ghlId: bk.person ? bk.person.id : undefined, lines, date: f.date, time: f.time, minutes: f.minutes || (kind === 'quote' ? 30 : 240), confirm: f.confirm, notes: f.notes });
+    bk.form = null; bk.lines = [{ service: 'house', price: '' }]; bk.person = null; bk.notThem.clear(); bk.manualDate = false; bk.manualTime = false;
     toast('Sent. It’ll be booked within about 5 minutes');
     renderBook();
   } catch (err) { toast(String(err.message || err)); btn.disabled = false; btn.textContent = 'Try again'; }
+}
+
+// ---- Notes box: suggests the client from recent GHL leads and fills in the day/time (like Tim's widget) ----
+const WD = { sun: 0, sunday: 0, mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2, wed: 3, weds: 3, wednesday: 3, thu: 4, thur: 4, thurs: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6 };
+const MO = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+const brisToday = () => new Date(Date.now() + 10 * 3600000).toISOString().slice(0, 10);
+function notesDate(t) {
+  const today = brisToday(), pad = n => String(n).padStart(2, '0');
+  const add = n => new Date(Date.parse(today + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const ymd = (d, mo, y) => { if (!y) { y = +today.slice(0, 4); if (y + '-' + pad(mo) + '-' + pad(d) < today) y++; } else if (y < 100) y += 2000; const x = new Date(Date.UTC(y, mo - 1, d)); return x.getUTCMonth() === mo - 1 ? y + '-' + pad(mo) + '-' + pad(d) : null; };
+  if (/\btoday\b|\btonight\b|\bthis (arvo|afternoon|morning|evening)\b/.test(t)) return today;
+  if (/\b(tomorrow|tmrw|tmr|tomoz|tomorow)\b/.test(t)) return add(1);
+  let m = t.match(/\b(\d{1,2})[\/.](\d{1,2})(?:[\/.](\d{2,4}))?\b/); if (m) return ymd(+m[1], +m[2], m[3] ? +m[3] : 0);
+  m = t.match(/\b(\d{1,2})(?:st|nd|rd|th)?(?: of)? (jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\b/); if (m) return ymd(+m[1], MO[m[2]], 0);
+  m = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]* (\d{1,2})(?:st|nd|rd|th)?\b/); if (m) return ymd(+m[2], MO[m[1]], 0);
+  m = t.match(/\b(?:next |this )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues?|weds?|thu(?:rs?)?|fri|sat)\b/);
+  if (m) { const want = WD[m[1]], now = new Date(today + 'T12:00:00Z').getUTCDay(); let n = (want - now + 7) % 7; if (n === 0) n = 7; return add(n); }
+  m = t.match(/\b(\d{1,2})(st|nd|rd|th)\b/); if (m) { const mo = +today.slice(5, 7), d = +m[1]; return (today.slice(0, 7) + '-' + pad(d)) >= today ? ymd(d, mo, +today.slice(0, 4)) : ymd(d, mo % 12 + 1, mo === 12 ? +today.slice(0, 4) + 1 : +today.slice(0, 4)); }
+  return null;
+}
+function notesTime(t) {
+  let m = t.match(/\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b/);
+  if (m) { let h = +m[1] % 12; if (m[3] === 'pm') h += 12; return String(h).padStart(2, '0') + ':' + (m[2] || '00'); }
+  m = t.match(/\b(\d{1,2}):(\d{2})\b/); if (m && +m[1] < 24) return m[1].padStart(2, '0') + ':' + m[2];
+  return null;
+}
+const people = () => (page.widget && page.widget.people) || [];
+const words = s => String(s || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean);
+const STOP = new Set(['quote', 'appt', 'appointment', 'today', 'tomorrow', 'house', 'roof', 'wash', 'clean', 'the', 'and', 'for', 'with', 'at', 'on', 'in', 'pm', 'am', 'mrs', 'mr', 'ms', 'st', 'rd', 'street', 'road']);
+function scorePerson(note, p) {
+  const nw = new Set(words(note).filter(w => w.length >= 2 && !STOP.has(w)));
+  const [first, ...rest] = words(p.name), last = rest.join(' ');
+  const why = [];
+  if (first && nw.has(first)) why.push('first name');
+  if (last && words(last).some(w => nw.has(w))) why.push('last name');
+  if (p.suburb && words(p.suburb).length && words(p.suburb).every(w => nw.has(w))) why.push('suburb');
+  const sn = words(p.street.replace(/^[\d\s\/a-z-]*?\d+[a-z]?\s+/i, ''))[0];
+  if (sn && sn.length > 2 && nw.has(sn)) why.push('street');
+  const digits = (note.match(/\d[\d\s]{7,}/g) || []).map(x => x.replace(/\D/g, '').slice(-9));
+  let score = why.length;
+  if (p.phone && digits.some(d => d.length >= 8 && p.phone.replace(/\D/g, '').endsWith(d))) { why.push('phone'); score += 2; }
+  return { p, score, why };
+}
+function suggest() {
+  const box = document.getElementById('w-sugg'); if (!box) return;
+  if (bk.person) { box.innerHTML = `<div class="req" style="padding:8px 0"><b>✓ ${esc(bk.person.name)}</b> <span class="s">${esc(bk.personWhy || 'picked')}</span> · <a href="#" id="w-not">Not them</a></div>`;
+    document.getElementById('w-not').onclick = e => { e.preventDefault(); bk.notThem.add(bk.person.id); bk.person = null; ['w-name', 'w-phone', 'w-email', 'w-street', 'w-suburb'].forEach(id => document.getElementById(id).value = ''); suggest(); }; return; }
+  const note = (document.getElementById('w-notes') || {}).value || '';
+  if (note.trim().length < 3) { box.innerHTML = ''; return; }
+  const scored = people().filter(p => !bk.notThem.has(p.id)).map(p => scorePerson(note, p)).filter(s => s.score > 0).sort((a, b) => b.score - a.score);
+  if (scored[0] && scored[0].score >= 2 && (!scored[1] || scored[0].score > scored[1].score)) return pickPerson(scored[0].p, 'matched from your notes (' + scored[0].why.join(' + ') + ')');
+  const list = scored.slice(0, 5);
+  box.innerHTML = list.length ? '<div class="hint">In GHL, is it one of these?</div>' + list.map((s, i) => `<button class="pk" data-pp="${i}">${esc(s.p.name)}${s.p.suburb ? ' · ' + esc(s.p.suburb) : ''}</button>`).join('') : '';
+  box.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => pickPerson(list[+b.dataset.pp].p, 'from GHL'));
+}
+function pickPerson(p, why) {
+  bk.person = p; bk.personWhy = why;
+  const set = (id, v) => { const x = document.getElementById(id); if (x && v) x.value = v; };
+  set('w-name', p.name); set('w-phone', p.phone.replace(/^\+61/, '0')); set('w-email', p.email); set('w-street', p.street); set('w-suburb', p.suburb);
+  suggest();
+}
+function fromNotes(kind) {
+  const t = ((document.getElementById('w-notes') || {}).value || '').toLowerCase(); const said = [];
+  const wantOnline = /online quote|quote online|email (a|the|them a|them the) quote|quote (by|over) email/.test(t);
+  const wantVisit = !wantOnline && /quote (appt|appointment|visit)|in[- ]person|come (out|round|around)|site visit|\bquote (at|on|for) /.test(t);
+  if ((wantOnline || wantVisit) && (kind !== 'quote' || bk.qk !== (wantOnline ? 'online' : 'quote'))) {
+    bk.form = readForm(); bk.tab = 'quote'; save(K.bk, 'quote'); bk.qk = wantOnline ? 'online' : 'quote'; renderBook(); return;
+  }
+  const d = notesDate(t), hm = notesTime(t);
+  const dt = document.getElementById('w-date'), tm = document.getElementById('w-time');
+  if (d && dt && !bk.manualDate) { dt.value = d; document.getElementById('w-day').textContent = aus(d) + ' (' + ausShort(d) + ')'; said.push(aus(d)); }
+  if (hm && tm && !bk.manualTime) { tm.value = hm; said.push(new Date('2000-01-01T' + hm + ':00').toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })); }
+  if (wantOnline) said.unshift('online quote'); else if (wantVisit) said.unshift('quote visit');
+  const a = document.getElementById('w-auto'); if (a) a.textContent = said.length ? 'From your notes: ' + said.join(' · ') : '';
+}
+function hookNotes(kind) {
+  const n = document.getElementById('w-notes'); if (!n) return;
+  let t1 = 0, t2 = 0;
+  n.addEventListener('input', () => { clearTimeout(t1); clearTimeout(t2); t1 = setTimeout(() => fromNotes(kind), 400); t2 = setTimeout(suggest, 700); });
+  const dt = document.getElementById('w-date'); if (dt) dt.addEventListener('input', () => { bk.manualDate = true; });
+  const tm = document.getElementById('w-time'); if (tm) tm.addEventListener('input', () => { bk.manualTime = true; });
+  suggest(); if (n.value) fromNotes(kind);
+  if (!bk.form || !bk.form.notes) n.focus();
 }
 
 function drawNa() {
@@ -318,7 +404,12 @@ function drawNa() {
     try { await sendReq({ kind: 'noanswer', name, ghlId }); bk.na = ''; toast('Sent'); renderBook(); } catch (err) { toast(String(err.message || err)); }
   };
   const na = document.getElementById('na');
-  na.addEventListener('input', () => { bk.na = na.value; });
+  const box = document.createElement('div'); na.parentNode.appendChild(box);
+  const sug = () => { const w = words(na.value); if (!w.length || na.value.trim().length < 2) { box.innerHTML = ''; return; }
+    const hits = people().filter(p => { const pw = words(p.name); return w.every(x => pw.some(y => y.startsWith(x))); }).slice(0, 6);
+    box.innerHTML = hits.map((p, i) => `<button class="pk" data-na="${i}">${esc(p.name)}${p.suburb ? ' · ' + esc(p.suburb) : ''}</button>`).join('');
+    box.querySelectorAll('[data-na]').forEach(b => b.onclick = () => go(hits[+b.dataset.na].name, hits[+b.dataset.na].id)); };
+  na.addEventListener('input', () => { bk.na = na.value; sug(); }); sug(); na.focus();
   na.addEventListener('keydown', e => { if (e.key === 'Enter') go(na.value); });
   document.getElementById('na-send').addEventListener('click', () => go(na.value));
   window.pickNa = (name, id) => go(name, id);
