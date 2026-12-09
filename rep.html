@@ -129,7 +129,7 @@ function render() {
   const name = (page.rep && page.rep.name) || 'You';
   app.innerHTML = `
     <header><div class="brand">DRIP<span>T</span></div><div class="who">${esc(name)} · <a href="#" id="out" style="color:var(--muted)">sign out</a></div></header>
-    <nav><button data-tab="stats" class="${view.tab === 'stats' ? 'on' : ''}">My stats</button><button data-tab="leads" class="${view.tab === 'leads' ? 'on' : ''}">My leads <b>${(page.myLeads || []).length}</b></button><button data-tab="book" class="${view.tab === 'book' ? 'on' : ''}">Book</button>
+    <nav><button data-tab="stats" class="${view.tab === 'stats' ? 'on' : ''}">My stats</button><button data-tab="leads" class="${view.tab === 'leads' ? 'on' : ''}">My leads <b>${(page.myLeads || []).length}</b></button><button data-tab="book" class="${view.tab === 'book' ? 'on' : ''}">Book</button><a href="./nearby.html">Who to call</a>
       <button id="reload" aria-label="Refresh">↻</button>${page.callList === false ? '' : '<a class="calls" href="./calls.html?rep=1">Call list ›</a>'}</nav>
     <div id="body"></div>
     <p class="meta">Updated ${esc(fmtDT(page.generatedAt))}. The office computer refreshes this through the day.</p>`;
@@ -408,8 +408,8 @@ function drawNa() {
   const na = document.getElementById('na');
   const box = document.createElement('div'); na.parentNode.appendChild(box);
   const sug = () => { const w = words(na.value); if (!w.length || na.value.trim().length < 2) { box.innerHTML = ''; return; }
-    const hits = people().filter(p => { const pw = words(p.name); return w.every(x => pw.some(y => y.startsWith(x))); }).slice(0, 6);
-    box.innerHTML = hits.map((p, i) => `<button class="pk" data-na="${i}">${esc(p.name)}${p.suburb ? ' · ' + esc(p.suburb) : ''}</button>`).join('');
+    const hits = people().filter(p => { const pw = words(p.name); return w.every(x => pw.some(y => y.startsWith(x))); }).slice(0, 8);
+    box.innerHTML = hits.map((p, i) => `<button class="pk" data-na="${i}"><b>${esc(p.name)}</b> <small>${esc([p.street, p.suburb, p.phone].filter(Boolean).join(' · '))}</small></button>`).join('') || '<div class="hint">No one by that name in GHL in the last year</div>';
     box.querySelectorAll('[data-na]').forEach(b => b.onclick = () => { chosen = hits[+b.dataset.na]; na.value = bk.na = chosen.name; box.innerHTML = '<div class="hint">✓ ' + esc(chosen.name) + (chosen.suburb ? ' · ' + esc(chosen.suburb) : '') + ': now press No answer or Do not call</div>'; }); };
   na.addEventListener('input', () => { bk.na = na.value; chosen = null; sug(); }); sug(); na.focus();
   na.addEventListener('keydown', e => { if (e.key === 'Enter') go(na.value); });
@@ -423,9 +423,9 @@ function drawReqs() {
   const done = (page.widget && page.widget.requests) || [];
   const byId = new Map(done.map(r => [r.id, r]));
   const waiting = sentList().filter(s => !byId.has(s.id) && Date.now() - Date.parse(s.at) < 2 * 86400000);
-  const label = { job: 'Job', quote: 'Quote visit', online: 'Online quote', noanswer: 'No answer', dnc: 'Do not call' };
+  const label = { job: 'Job', quote: 'Quote visit', online: 'Online quote', noanswer: 'No answer', dnc: 'Do not call', log: 'Call logged', email: 'Area email' };
   const rows = waiting.map(s => `<div class="req"><b>${esc(s.client)}</b> · ${esc(label[s.kind] || s.kind)} <span class="tag amber">Waiting for the office computer</span><div class="s">Sent ${esc(fmtDT(s.at))}</div></div>`)
-    .concat(done.map(r => `<div class="req"><b>${esc(r.client)}</b> · ${esc(label[r.kind] || r.kind)} <span class="tag ${r.status === 'done' ? 'green' : r.status === 'pick' ? 'blue' : 'red'}">${r.status === 'done' ? 'Done' : r.status === 'pick' ? 'Pick one' : 'Didn’t work'}</span>
+    .concat(done.map(r => `<div class="req"><b>${esc(r.client)}</b> · ${esc(label[r.kind] || r.kind)} <span class="tag ${r.status === 'done' ? 'green' : r.status === 'pick' ? 'blue' : r.status === 'question' ? 'amber' : 'red'}">${r.status === 'done' ? 'Done' : r.status === 'pick' ? 'Pick one' : r.status === 'question' ? 'Needs more: log it again with the answer' : 'Didn’t work'}</span>
       <div class="s">${esc(fmtDT(r.at))}${r.summary ? ' · ' + esc(r.summary) : ''}</div>
       ${r.error ? `<div class="s" style="color:var(--red)">${esc(r.error)}</div>` : ''}
       ${r.steps && r.steps.length ? `<ul>${r.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}

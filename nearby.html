@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Dript · Who to call</title>
+<!-- Who to call near where you'll be (src/nearby.ts in the agent). Type the suburb you'll be in tomorrow; it lists the
+     open enquiries within a chosen drive, new enquiries first. On the office Mac it reads /nearby/data; on GitHub Pages
+     it reads the rep's own page data (rep.html's code, Apps Script repCalls). Holds no lead data itself. -->
+<style>
+  :root{--bg:#f3f5f9;--surface:#fff;--ink:#16201a;--ink-2:#3d4a42;--muted:#6b7570;--line:#e3e7ee;--brand:#444ce7;--brand-soft:#eef0ff;--gain:#079455;--green-soft:#e7f6ee;--amber:#b54708;--amber-soft:#fef3e2;--shadow:0 1px 2px rgba(16,24,40,.06)}
+  @media (prefers-color-scheme:dark){:root{--bg:#0f1218;--surface:#171b23;--ink:#e8ede9;--ink-2:#c3cbc6;--muted:#8b958f;--line:#262c37;--brand:#8b91ff;--brand-soft:#23264a;--gain:#3ccb7f;--green-soft:#173326;--amber:#f5a524;--amber-soft:#3a2a10}}
+  *{box-sizing:border-box}
+  html,body{overflow-x:hidden}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:0 14px 40px}
+  header{display:flex;align-items:center;justify-content:space-between;padding:16px 0 4px}
+  .brand{font-weight:800;letter-spacing:2px}.brand span{color:var(--brand)}
+  header a{color:var(--muted);font-size:14px;text-decoration:none}
+  h1{font-size:22px;margin:8px 0 2px}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 12px}
+  .find{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:var(--shadow)}
+  .find{min-width:0}.find input{width:100%;min-width:0;font:inherit;font-size:17px;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  .chips span{font-size:13px;color:var(--muted);margin-right:2px}
+  .chip{font:inherit;font-size:13.5px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+  .chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 6px}
+  .sum div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 11px;min-width:0}
+  .sum b{display:block;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sum small{color:var(--muted);font-size:12.5px}
+  h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:20px 0 8px}
+  .rows{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+  .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:11px 14px;border-top:1px solid var(--line);align-items:center}
+  .row:first-child{border-top:0}
+  .row.done{opacity:.55}
+  .n{font-weight:600}.a{font-size:13px;color:var(--muted)}
+  .tags{margin-top:4px;display:flex;gap:5px;flex-wrap:wrap}
+  .tag{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--bg);color:var(--ink-2)}
+  .tag.min{background:var(--brand-soft);color:var(--brand);font-weight:600}
+  .tag.new{background:var(--green-soft);color:var(--gain);font-weight:600}
+  .tag.q{background:var(--amber-soft);color:var(--amber)}
+  .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;max-width:130px}
+  .acts a,.acts button{font:inherit;font-size:13.5px;padding:7px 11px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-decoration:none;cursor:pointer;white-space:nowrap}
+  .acts a.call{background:var(--gain);border-color:var(--gain);color:#fff;font-weight:600}
+  details summary{cursor:pointer;color:var(--muted);font-size:14px;margin:16px 0 8px}
+  .empty{padding:18px;text-align:center;color:var(--muted)}
+  .note{font-size:12.5px;color:var(--muted);margin-top:16px}
+  .ph{font-size:14px;font-weight:600;color:var(--ink);text-decoration:none;letter-spacing:.02em}
+  .tip{background:var(--brand-soft);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--ink-2);margin:14px 0 4px}
+  .tip b{color:var(--brand)}
+  .log{grid-column:1/-1;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:2px}
+  .log textarea{width:100%;min-height:92px;font:inherit;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);resize:vertical}
+  .log .bar{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+  .log button{font:inherit;font-size:14px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+  .log button.go{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  .log button:disabled{opacity:.5}
+  .log .hint{font-size:12.5px;color:var(--muted)}
+  .res{margin-top:8px;font-size:13.5px;background:var(--surface);border-radius:10px;padding:9px 11px;border:1px solid var(--line)}
+  .res ul{margin:6px 0 0;padding-left:18px}.res .w{color:var(--amber)}.res .ok{color:var(--gain);font-weight:600}.res .bad{color:#d92d20;font-weight:600}
+  .acts button.lg{background:var(--brand-soft);border-color:var(--brand-soft);color:var(--brand);font-weight:600}
+  .gate{max-width:340px;margin:60px auto;text-align:center}
+  .gate a{display:inline-block;margin-top:10px;padding:11px 16px;border-radius:12px;background:var(--brand);color:#fff;text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="empty">Loading…</div></div>
+<script>
+const AGENT_URL = 'https://script.google.com/macros/s/AKfycbyMIYiA5qEPeFXfRgMj3Unh-bh1P6zUdZ4OL-j77nkdjcgD3kngs49trjCjI092gy-UXw/exec';
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const K = { code: 'dript_rep_code', page: 'dript_rep_page', sub: 'dript_nearby_suburb', mins: 'dript_nearby_mins', called: 'dript_nearby_called' };
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => '$' + Math.round(n).toLocaleString('en-AU');
+let data = null, err = '';
+const view = { sub: new URLSearchParams(location.search).get('sub') || load(K.sub, ''), mins: load(K.mins, 20) };
+const called = load(K.called, {});           // id -> 'YYYY-MM-DD' the rep ticked it
+// The call bar (Tim, 2026-12-09): after each call, type what happened and what they want. Claude turns it into job
+// notes on their ServiceM8 job, GHL notes, call backs, quote visits and bookings (src/command.ts). On Tim's Mac it shows
+// the plan first ("Do it"); a rep's goes to the office computer and runs within his limits (jobs wait for Tim).
+let openLog = null;                           // person id whose bar is open
+let openMail = null;                          // person id whose email preview is open
+const mails = {};                             // id -> {subject, body} being edited
+const sentMail = load('dript_nearby_mailed', {}); // id -> day this phone sent it (until the list refreshes)
+// The "in your area" email for email-only leads (same words as lead-email.ts areaEmailDraft).
+function draftFor(p) {
+  const w = (p.name || '').trim().split(/\s+/)[0] || '';
+  const first = /^[A-Za-z][a-z'-]+$/.test(w) || (/^[A-Z][A-Za-z'-]+$/.test(w) && w.length > 3) ? w[0].toUpperCase() + w.slice(1).toLowerCase() : '';
+  return { subject: 'Dript Exterior Cleaning in your area',
+    body: 'Hi ' + (first || 'there') + ',\n\nWe\'re going to be in your area over the next few days, cleaning for a few of your neighbours. If you\'re still after an exterior cleaning quote, let us know and someone from our team will get in touch to arrange a time.\n\nIf it\'s easier, just reply with your mobile number and we\'ll give you a call.\n\nThanks,\nTim\nDript Exterior Cleaning' };
+}
+const emailLead = p => p.email && !p.mobile;
+function mailBox(p) {
+  const m = mails[p.id] || (mails[p.id] = draftFor(p));
+  return `<div class="log" data-mail="${esc(p.id)}"><div class="hint" style="margin-bottom:6px">To ${esc(p.email)} · from Dript in GHL. Change anything, then approve.</div>
+    <input data-ms="${esc(p.id)}" value="${esc(m.subject)}" style="width:100%;font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);margin-bottom:6px">
+    <textarea data-mb="${esc(p.id)}" style="min-height:190px">${esc(m.body)}</textarea>
+    <div class="bar"><button class="go" data-mgo="${esc(p.id)}">Approve &amp; send</button><button data-mreset="${esc(p.id)}">Reset the wording</button></div>
+    <div data-mout="${esc(p.id)}"></div></div>`;
+}
+async function sendMail(p, btn) {
+  const out = document.querySelector(`[data-mout="${CSS.escape(p.id)}"]`); const m = mails[p.id];
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const payload = { name: p.name, email: p.email, phone: p.phone, address: p.address, subject: m.subject, body: m.body };
+    if (LOCAL) {
+      const r = await fetch('/nearby/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Didn’t send');
+    } else {
+      const pg = load(K.page, null); if (!pg || !pg.rep) throw new Error('Open your page first');
+      const id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      const edit = { id, key: '__widget:' + pg.rep.id, at: new Date().toISOString(), note: JSON.stringify(Object.assign({ kind: 'email' }, payload)) };
+      const res = await fetch(AGENT_URL, { method: 'POST', body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit }) });
+      const o = await res.json(); if (!o.ok) throw new Error(o.error || 'Not sent');
+    }
+    sentMail[p.id] = today; save('dript_nearby_mailed', sentMail); openMail = null; draw();
+  } catch (e) { out.innerHTML = `<div class="res bad">${esc(e.message || e)}</div>`; btn.disabled = false; btn.textContent = 'Approve & send'; }
+}
+const drafts = {};                            // id -> typed text
+const logRes = load('dript_nearby_logs', {}); // id -> [{at, html}]
+const fmtPhone = t => { const d = String(t || '').replace(/\D/g, '').replace(/^61/, '0'); return d.length === 10 ? d.replace(/(\d{4})(\d{3})(\d{3})/, '$1 $2 $3') : String(t || ''); };
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Brisbane' });
+
+async function fetchData() {
+  if (LOCAL) { const r = await fetch('/nearby/data', { cache: 'no-store' }); if (!r.ok) throw new Error('The agent did not answer'); return r.json(); }
+  const code = load(K.code, '');
+  const cached = load(K.page, null);
+  if (!code) return null;
+  try {
+    const res = await fetch(AGENT_URL, { method: 'POST', body: JSON.stringify({ action: 'repCalls', code }) });
+    const out = await res.json();
+    if (!out.ok || !out.data) throw new Error(out.error || 'Nothing here yet');
+    save(K.page, Object.assign({}, out.data, { calls: undefined }));
+    return out.data.nearby || null;
+  } catch (e) { if (cached && cached.nearby) { err = 'Offline: showing the last saved list'; return cached.nearby; } throw e; }
+}
+
+const R = d => d * Math.PI / 180;
+function km(a, b, c, d) { const h = Math.sin(R(c - a) / 2) ** 2 + Math.cos(R(a)) * Math.cos(R(c)) * Math.sin(R(d - b) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); }
+function places() {
+  const wanted = view.sub.split(/[,;]/).map(s => s.trim().toLowerCase()).filter(Boolean);
+  return wanted.map(w => data.suburbs.find(s => s[0].toLowerCase() === w) || data.suburbs.find(s => s[0].toLowerCase().startsWith(w))).filter(Boolean);
+}
+function minsTo(p, pts) {
+  return Math.min(...pts.map(s => p.suburb && p.suburb.toLowerCase() === s[0].toLowerCase() ? 0 : data.drive.base + data.drive.perKm * km(s[1], s[2], p.lat, p.lng)));
+}
+const GROUPS = [['waiting', 'New enquiries, not quoted yet'], ['later', 'Asked us to call back later'], ['quoted', 'Quoted, not booked yet']];
+const ago = iso => { const d = Math.round((Date.now() - Date.parse(iso)) / 86400000); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
+
+function row(p) {
+  const done = called[p.id];
+  const tel = p.phone ? p.phone.replace(/\s+/g, '') : '';
+  return `<div class="row ${done ? 'done' : ''}">
+    <div><div class="n">${esc(p.name)}</div>${tel ? `<a class="ph" href="tel:${esc(tel)}">${esc(fmtPhone(p.phone))}</a>` : p.email ? `<div class="a">${esc(p.email)}</div>` : ''}<div class="a">${esc(p.address)}</div>
+      <div class="tags"><span class="tag min">${p.m < 1 ? 'in the suburb' : '~' + Math.round(p.m) + ' min'}</span>
+        ${p.where === 'waiting' ? '<span class="tag new">new enquiry</span>' : ''}
+        ${p.quote ? `<span class="tag q">${esc(p.quote.number)}${p.quote.total ? ' · ' + money(p.quote.total) : ''}</span>` : ''}
+        ${p.stage ? `<span class="tag">${esc(p.stage)}</span>` : ''}
+        <span class="tag">enquired ${esc(ago(p.at))}${p.source ? ' · ' + esc(p.source) : ''}</span></div></div>
+    <div class="acts">${tel ? `<a class="call" href="tel:${esc(tel)}">Call</a><a href="sms:${esc(tel)}">Text</a>` : p.email ? `<a href="mailto:${esc(p.email)}">Email</a>` : ''}
+      ${emailLead(p) ? (p.emailed || sentMail[p.id] ? `<span class="tag new">${LOCAL || p.emailed ? 'Emailed' : 'Email queued'} ${esc(((p.emailed || sentMail[p.id]) + '').slice(5, 10).split('-').reverse().join('/'))}</span>` : `<button class="lg" data-mail-open="${esc(p.id)}">${openMail === p.id ? 'Close email' : 'Draft email'}</button>`) : ''}
+      <button class="lg" data-log="${esc(p.id)}">${openLog === p.id ? 'Close' : 'Log call'}</button>
+      <button data-done="${esc(p.id)}" title="Tick when you've called">${done ? '✓' : '○'}</button></div>
+    ${openMail === p.id ? mailBox(p) : ''}${openLog === p.id ? logBar(p) : (logRes[p.id] || []).length ? `<div class="log" style="padding:6px 10px">${logRes[p.id][0].html}</div>` : ''}</div>`;
+}
+
+function logBar(p) {
+  const past = (logRes[p.id] || []).map(r => r.html).join('');
+  return `<div class="log" data-bar="${esc(p.id)}">
+    <textarea data-t="${esc(p.id)}" placeholder="What happened on the call? What do they want: services, areas, problem spots, storeys, access, when, price, next step. e.g. house wash + roof, 2 storey, moss on back paths, wants it before Xmas, call back Fri 2pm">${esc(drafts[p.id] || '')}</textarea>
+    <div class="bar"><button class="go" data-send="${esc(p.id)}">${LOCAL ? 'Work it out' : 'Log it'}</button>
+      <button data-na="${esc(p.id)}">No answer</button>
+      <span class="hint">${LOCAL ? 'You see the plan before anything happens.' : 'The office computer does it within about 5 minutes. Jobs you book wait for Tim to confirm.'}</span></div>
+    <div data-out="${esc(p.id)}">${past}</div></div>`;
+}
+function contextOf(p) {
+  return [`Name: ${p.name}`, p.phone && `Phone: ${p.phone}`, p.email && `Email: ${p.email}`, `Address: ${p.address}`,
+    `Enquired: ${(p.at || '').slice(0, 10)}${p.source ? ' (' + p.source + ')' : ''}`, p.stage && `Stage in the quoting tool: ${p.stage}`,
+    p.quote && `Quote: ${p.quote.number}${p.quote.total ? ' $' + p.quote.total : ''} (${p.quote.status || ''})`].filter(Boolean).join('\n');
+}
+function keep(id, html) { logRes[id] = [{ at: Date.now(), html }].concat(logRes[id] || []).slice(0, 5); save('dript_nearby_logs', logRes); }
+async function sendLog(p, text, btn) {
+  const out = document.querySelector(`[data-out="${CSS.escape(p.id)}"]`);
+  if (!text.trim()) { out.innerHTML = '<div class="res bad">Type what happened first.</div>'; return; }
+  btn.disabled = true; const was = btn.textContent; btn.textContent = LOCAL ? 'Working it out…' : 'Sending…';
+  try {
+    if (LOCAL) {
+      const r = await fetch('/nearby/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, context: contextOf(p) }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Didn’t work');
+      const pl = j.plan;
+      out.innerHTML = `<div class="res"><b>${esc(pl.summary)}</b>${pl.question ? `<div class="w">${esc(pl.question)}</div>` : ''}
+        ${pl.actions.length ? '<ul>' + pl.actions.map(a => '<li>' + esc(a.description) + '</li>').join('') + '</ul>' : ''}
+        <div class="hint">Client gets: ${esc(pl.client_gets)}</div>${(pl.warnings || []).map(w => `<div class="w">⚠ ${esc(w)}</div>`).join('')}
+        ${pl.actions.length && !pl.question ? `<div class="bar"><button class="go" data-run="${esc(j.id)}">Do it</button></div>` : ''}</div>`;
+      const run = out.querySelector('[data-run]');
+      if (run) run.addEventListener('click', async () => {
+        run.disabled = true; run.textContent = 'Doing it…';
+        const rr = await fetch('/quickbook/command/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: j.id }) });
+        const jj = await rr.json();
+        const html = `<div class="res">${jj.error ? `<span class="bad">Stopped: ${esc(jj.error)}</span>` : '<span class="ok">Done ✓</span>'}<ul>${(jj.steps || []).map(x => '<li>' + esc(x) + '</li>').join('')}</ul></div>`;
+        out.innerHTML = html; keep(p.id, html);
+        if (!jj.error) { drafts[p.id] = ''; called[p.id] = today; save(K.called, called); }
+      });
+    } else {
+      const pg = load(K.page, null); if (!pg || !pg.rep) throw new Error('Open your page first');
+      const id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      const edit = { id, key: '__widget:' + pg.rep.id, at: new Date().toISOString(), note: JSON.stringify({ kind: 'log', name: p.name, notes: text, context: contextOf(p) }) };
+      const res = await fetch(AGENT_URL, { method: 'POST', body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit }) });
+      const o = await res.json(); if (!o.ok) throw new Error(o.error || 'Not sent');
+      const html = `<div class="res"><span class="ok">Sent ✓</span> ${esc(text.slice(0, 140))}${text.length > 140 ? '…' : ''}<div class="hint">The result shows on My page → Book → Your requests.</div></div>`;
+      out.innerHTML = html; keep(p.id, html); drafts[p.id] = ''; called[p.id] = today; save(K.called, called);
+    }
+  } catch (e) { out.innerHTML = `<div class="res bad">${esc(e.message || e)}</div>`; }
+  btn.disabled = false; btn.textContent = was;
+}
+
+function render() {
+  const app = document.getElementById('app');
+  if (!LOCAL && !load(K.code, '')) {
+    app.innerHTML = `<div class="gate"><div class="brand" style="font-size:20px">DRIP<span>T</span></div><p>Open your page with your code first.</p><a href="./rep.html">Open my page</a></div>`;
+    return;
+  }
+  if (!data) { app.innerHTML = `<div class="empty">${esc(err || 'Loading…')}</div>`; return; }
+  app.innerHTML = `
+    <header><div class="brand">DRIP<span>T</span></div>${LOCAL ? '<a href="/dashboard">Today ›</a>' : '<a href="./rep.html">‹ My page</a>'}</header>
+    <h1>Who to call</h1>
+    <p class="sub">Type the suburb you'll be in (or a few, with commas). People who've enquired near there come up, new enquiries first.</p>
+    <div class="find"><input id="sub" list="subs" placeholder="e.g. Redcliffe" value="${esc(view.sub)}" autocomplete="off">
+      <datalist id="subs">${data.suburbs.map(s => `<option value="${esc(s[0])}">`).join('')}</datalist>
+      <div class="chips"><span>Within</span>${[10, 15, 20, 30].map(m => `<button class="chip ${view.mins === m ? 'on' : ''}" data-m="${m}">${m} min</button>`).join('')}</div></div>
+    <div id="out"></div>
+    <p class="note">Drive times are estimates from distance, without traffic. Only enquiries with an address are here. ${err ? esc(err) + '. ' : ''}Updated ${esc(new Date(data.builtAt).toLocaleString('en-AU', { timeZone: 'Australia/Brisbane', weekday: 'short', hour: 'numeric', minute: '2-digit' }))}.</p>`;
+  const input = document.getElementById('sub');
+  input.addEventListener('input', () => { view.sub = input.value; save(K.sub, view.sub); draw(); });
+  app.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { view.mins = Number(b.dataset.m); save(K.mins, view.mins); render(); }));
+  draw();
+}
+
+function draw() {
+  const out = document.getElementById('out');
+  if (!view.sub.trim()) { out.innerHTML = '<div class="empty">Type a suburb to see who to call.</div>'; return; }
+  const pts = places();
+  if (!pts.length) { out.innerHTML = `<div class="empty">Can't find "${esc(view.sub)}". Pick it from the list as you type.</div>`; return; }
+  const all = data.people.map(p => Object.assign({}, p, { m: minsTo(p, pts) }));
+  const near = all.filter(p => p.m <= view.mins), further = all.filter(p => p.m > view.mins && p.m <= view.mins + 10);
+  const byGroup = list => GROUPS.map(([k, label]) => {
+    const g = list.filter(p => p.where === k).sort((a, b) => (!!called[a.id] - !!called[b.id]) || a.m - b.m);
+    return g.length ? `<h2>${label} · ${g.length}</h2><div class="rows">${g.map(row).join('')}</div>` : '';
+  }).join('');
+  const val = near.filter(p => p.quote && p.quote.total).reduce((t, p) => t + p.quote.total, 0);
+  out.innerHTML = `
+    <div class="sum"><div><b>${near.length}</b><small>to call within ${view.mins} min of ${esc(pts.map(s => s[0]).join(', '))}</small></div>
+      <div><b>${near.filter(p => p.where !== 'quoted').length}</b><small>not quoted yet</small></div>
+      <div><b>${val ? money(val) : '–'}</b><small>in quotes not booked</small></div></div>
+    <div class="tip"><b>On every call, find out what they want:</b> which services and which areas, problem spots (moss, mould, stains, slippery paths), storeys and access, when they want it done, the price you gave, and who decides. Then tap <b>Log call</b> under their name and type it all in. It goes on their ServiceM8 job for the crew and the notes in GHL, and call backs, quote visits and bookings get made from it.</div>
+    ${near.length ? byGroup(near) : '<div class="empty">Nobody within ' + view.mins + ' minutes. Try a wider drive.</div>'}
+    ${further.length ? `<details><summary>A bit further (${view.mins}–${view.mins + 10} min) · ${further.length}</summary>${byGroup(further)}</details>` : ''}`;
+  out.querySelectorAll('[data-mail-open]').forEach(b => b.addEventListener('click', () => { openMail = openMail === b.dataset.mailOpen ? null : b.dataset.mailOpen; draw(); }));
+  out.querySelectorAll('[data-ms]').forEach(t => t.addEventListener('input', () => { mails[t.dataset.ms].subject = t.value; }));
+  out.querySelectorAll('[data-mb]').forEach(t => t.addEventListener('input', () => { mails[t.dataset.mb].body = t.value; }));
+  out.querySelectorAll('[data-mreset]').forEach(b => b.addEventListener('click', () => { delete mails[b.dataset.mreset]; draw(); }));
+  out.querySelectorAll('[data-mgo]').forEach(b => b.addEventListener('click', () => sendMail(data.people.find(p => p.id === b.dataset.mgo), b)));
+  out.querySelectorAll('[data-log]').forEach(b => b.addEventListener('click', () => { openLog = openLog === b.dataset.log ? null : b.dataset.log; draw();
+    const t = out.querySelector(`[data-t="${CSS.escape(b.dataset.log)}"]`); if (t) t.focus(); }));
+  out.querySelectorAll('[data-t]').forEach(t => t.addEventListener('input', () => { drafts[t.dataset.t] = t.value; }));
+  const person = id => data.people.find(p => p.id === id);
+  out.querySelectorAll('[data-send]').forEach(b => b.addEventListener('click', () => sendLog(person(b.dataset.send), drafts[b.dataset.send] || '', b)));
+  out.querySelectorAll('[data-na]').forEach(b => b.addEventListener('click', () => sendLog(person(b.dataset.na), 'No answer.' + (drafts[b.dataset.na] ? ' ' + drafts[b.dataset.na] : ''), b)));
+  out.querySelectorAll('[data-done]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.done; if (called[id]) delete called[id]; else called[id] = today; save(K.called, called); draw();
+  }));
+}
+
+// Ticks reset after a week, so the list starts fresh for the next trip.
+for (const [id, d] of Object.entries(called)) if (Date.parse(today) - Date.parse(d) > 7 * 86400000) delete called[id];
+save(K.called, called);
+if (!LOCAL) { const c = load(K.page, null); if (c && c.nearby) data = c.nearby; }
+render();
+fetchData().then(d => { if (d) { data = d; } else if (!data) err = 'Nothing here yet: the office computer hasn’t sent your page'; render(); })
+  .catch(e => { err = String(e.message || e); render(); });
+</script>
+</body>
+</html>
