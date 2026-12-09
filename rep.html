@@ -423,9 +423,9 @@ function drawReqs() {
   const done = (page.widget && page.widget.requests) || [];
   const byId = new Map(done.map(r => [r.id, r]));
   const waiting = sentList().filter(s => !byId.has(s.id) && Date.now() - Date.parse(s.at) < 2 * 86400000);
-  const label = { job: 'Job', quote: 'Quote visit', online: 'Online quote', noanswer: 'No answer', dnc: 'Do not call', log: 'Call logged', email: 'Area email' };
+  const label = { job: 'Job', quote: 'Quote visit', online: 'Online quote', noanswer: 'No answer', dnc: 'Do not call', log: 'Call logged', email: 'Area email', reply: 'Replied to your email' };
   const rows = waiting.map(s => `<div class="req"><b>${esc(s.client)}</b> · ${esc(label[s.kind] || s.kind)} <span class="tag amber">Waiting for the office computer</span><div class="s">Sent ${esc(fmtDT(s.at))}</div></div>`)
-    .concat(done.map(r => `<div class="req"><b>${esc(r.client)}</b> · ${esc(label[r.kind] || r.kind)} <span class="tag ${r.status === 'done' ? 'green' : r.status === 'pick' ? 'blue' : r.status === 'question' ? 'amber' : 'red'}">${r.status === 'done' ? 'Done' : r.status === 'pick' ? 'Pick one' : r.status === 'question' ? 'Needs more: log it again with the answer' : 'Didn’t work'}</span>
+    .concat(done.map(r => `<div class="req"><b>${esc(r.client)}</b> · ${esc(label[r.kind] || r.kind)} <span class="tag ${r.status === 'done' ? 'green' : r.status === 'pick' ? 'blue' : r.status === 'question' ? 'amber' : 'red'}">${r.status === 'done' ? 'Done' : r.status === 'pick' ? 'Pick one' : r.status === 'question' ? (r.kind === 'reply' ? 'Call them' : 'Needs more: log it again with the answer') : 'Didn’t work'}</span>
       <div class="s">${esc(fmtDT(r.at))}${r.summary ? ' · ' + esc(r.summary) : ''}</div>
       ${r.error ? `<div class="s" style="color:var(--red)">${esc(r.error)}</div>` : ''}
       ${r.steps && r.steps.length ? `<ul>${r.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
