@@ -276,7 +276,7 @@ function drawForm(kind) {
       ${quote ? '' : `<label>Booking<select id="w-confirm"><option value="0">Sold, day not confirmed</option><option value="1" ${f.confirm ? 'selected' : ''}>Confirmed with the client</option></select></label>`}
     </div></div>
     <button class="send" id="w-send">${quote ? (bk.qk === 'online' ? 'Send online quote' : 'Book quote visit') : 'Book it'}</button>
-    <p class="hint">${quote ? (bk.qk === 'online' ? 'Makes the quote as a draft for Tim to check and send. Nothing goes to the client.' : 'Goes in the quoting calendar for Phoenix. The client gets the usual quote appointment text.') : 'Goes in the calendar with nothing sent to the client. If it’s confirmed, Tim checks it and puts it on a ute.'}</p></div>`;
+    <p class="hint">${quote ? (bk.qk === 'online' ? 'Makes the quote as a draft for Tim to check and send. Nothing goes to the client.' : 'Goes in the quoting calendar under your name (e.g. Sandgate quote - Fraser): you go to it. The client gets the usual quote appointment text.') : 'Goes in the calendar with nothing sent to the client. If it’s confirmed, Tim checks it and puts it on a ute.'}</p></div>`;
   const keep = () => { bk.form = readForm(); };
   el.querySelectorAll('[name=qk]').forEach(r => r.addEventListener('change', () => { keep(); bk.qk = r.value; drawForm(kind); }));
   el.querySelectorAll('[data-li]').forEach(x => x.addEventListener('input', () => { bk.lines[+x.dataset.li][x.dataset.k] = x.value; }));
