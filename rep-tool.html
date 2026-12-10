@@ -405,10 +405,15 @@ function scorePerson(note, p) {
 function guess() {
   if (person) { $('#sugg').innerHTML = ''; return; }
   const n = $('#crew').value.trim(); if (n.length < 3) { $('#sugg').innerHTML = ''; return; }
-  const scored = people().filter((p) => !notThem.has(p.id)).map((p) => scorePerson(n, p)).filter((s) => s.score > 0).sort((a, b) => b.score - a.score);
+  let scored = people().filter((p) => !notThem.has(p.id)).map((p) => scorePerson(n, p)).filter((s) => s.score > 0).sort((a, b) => b.score - a.score);
+  // A first-name-only match never stands in for a full-name match (Tim, 2026-12-10: "Josie Sundin" suggested a different Josie).
+  const fullHit = scored.some((s) => s.why.includes('first name') && s.why.includes('last name'));
+  const onlyFirst = (s) => s.why.length === 1 && s.why[0] === 'first name';
+  scored = fullHit ? scored.filter((s) => !onlyFirst(s)) : scored;
+
   if (scored[0] && scored[0].score >= 2 && (!scored[1] || scored[0].score > scored[1].score)) return pick(scored[0].p, 'matched from your notes (' + scored[0].why.join(' + ') + ')');
   const list = scored.slice(0, 5);
-  $('#sugg').innerHTML = list.length ? '<div class="h">In GHL, is it one of these?</div>' + list.map((s, i) => '<button data-i="' + i + '"><b>' + esc(s.p.name) + '</b> <small>' + esc([[s.p.street, s.p.suburb].filter(Boolean).join(', '), s.p.phone].filter(Boolean).join(' · ')) + ' · ' + esc(s.why.join(', ')) + '</small></button>').join('') : '';
+  $('#sugg').innerHTML = list.length ? '<div class="h">In GHL, is it one of these?</div>' + list.map((s, i) => '<button data-i="' + i + '"><b>' + esc(s.p.name) + '</b> <small>' + esc([[s.p.street, s.p.suburb].filter(Boolean).join(', '), s.p.phone].filter(Boolean).join(' · ')) + ' · ' + esc(onlyFirst(s) ? 'first name only: check it is them' : s.why.join(', ')) + '</small></button>').join('') : '';
   $('#sugg').querySelectorAll('button').forEach((b) => b.onclick = () => pick(list[+b.dataset.i].p, 'from GHL'));
 }
 function showWho(on) { $('#who').classList.toggle('hide', !on); }

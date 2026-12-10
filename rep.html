@@ -359,10 +359,15 @@ function suggest() {
     document.getElementById('w-not').onclick = e => { e.preventDefault(); bk.notThem.add(bk.person.id); bk.person = null; ['w-name', 'w-phone', 'w-email', 'w-street', 'w-suburb'].forEach(id => document.getElementById(id).value = ''); suggest(); }; return; }
   const note = (document.getElementById('w-notes') || {}).value || '';
   if (note.trim().length < 3) { box.innerHTML = ''; return; }
-  const scored = people().filter(p => !bk.notThem.has(p.id)).map(p => scorePerson(note, p)).filter(s => s.score > 0).sort((a, b) => b.score - a.score);
+  let scored = people().filter(p => !bk.notThem.has(p.id)).map(p => scorePerson(note, p)).filter(s => s.score > 0).sort((a, b) => b.score - a.score);
+  // A first-name-only match never stands in for a full-name match (Tim, 2026-12-10: "Josie Sundin" suggested a different Josie).
+  const fullHit = scored.some((s) => s.why.includes('first name') && s.why.includes('last name'));
+  const onlyFirst = (s) => s.why.length === 1 && s.why[0] === 'first name';
+  scored = fullHit ? scored.filter((s) => !onlyFirst(s)) : scored;
+
   if (scored[0] && scored[0].score >= 2 && (!scored[1] || scored[0].score > scored[1].score)) return pickPerson(scored[0].p, 'matched from your notes (' + scored[0].why.join(' + ') + ')');
   const list = scored.slice(0, 5);
-  box.innerHTML = list.length ? '<div class="hint">In GHL, is it one of these?</div>' + list.map((s, i) => `<button class="pk" data-pp="${i}">${esc(s.p.name)}${s.p.suburb ? ' · ' + esc(s.p.suburb) : ''}</button>`).join('') : '';
+  box.innerHTML = list.length ? '<div class="hint">In GHL, is it one of these?</div>' + list.map((s, i) => `<button class="pk" data-pp="${i}">${esc(s.p.name)}${s.p.suburb ? ' · ' + esc(s.p.suburb) : ''}${onlyFirst(s) ? ' · first name only: check it is them' : ''}</button>`).join('') : '';
   box.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => pickPerson(list[+b.dataset.pp].p, 'from GHL'));
 }
 function pickPerson(p, why) {
