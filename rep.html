@@ -130,7 +130,7 @@ function render() {
   app.innerHTML = `
     <header><div class="brand">DRIP<span>T</span></div><div class="who">${esc(name)} · <a href="#" id="out" style="color:var(--muted)">sign out</a></div></header>
     <nav><button data-tab="stats" class="${view.tab === 'stats' ? 'on' : ''}">My stats</button><button data-tab="leads" class="${view.tab === 'leads' ? 'on' : ''}">My leads <b>${(page.myLeads || []).length}</b></button><button data-tab="book" class="${view.tab === 'book' ? 'on' : ''}">Book</button><a href="./nearby.html">Who to call</a>
-      <button id="reload" aria-label="Refresh">↻</button>${page.callList === false ? '' : '<a class="calls" href="./calls.html?rep=1">Call list ›</a>'}</nav>
+      <button id="reload" aria-label="Refresh">↻</button>${page.callList === false ? '' : '<a class="calls" href="./rep-tool.html?calls=1">Call list ›</a>'}</nav>
     <div id="body"></div>
     <p class="meta">Updated ${esc(fmtDT(page.generatedAt))}. The office computer refreshes this through the day.</p>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { view.tab = b.dataset.tab; save(K.tab, view.tab); render(); }));

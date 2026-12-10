@@ -185,7 +185,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2400); };
 const SERVICES = [['house', 'House wash'], ['roof', 'Roof soft wash'], ['roofbio', 'Roof biocide'], ['pressure', 'Pressure clean'], ['windows', 'Exterior windows'], ['gutter', 'Gutter clean'], ['solar', 'Solar panel clean'], ['other', 'Other']];
-const POPPED = !!window.opener || new URLSearchParams(location.search).has('popped');
+const POPPED = new URLSearchParams(location.search).has('popped');
 let page = load(K.page, null);
 
 // ---------- loading ----------
@@ -198,6 +198,7 @@ async function refresh(quiet) {
     if (!out.ok) throw new Error(out.error || 'Rejected');
     if (!out.data) throw new Error('Nothing here yet: the office computer hasn’t sent your page');
     page = Object.assign({}, out.data, { calls: undefined });
+    if (window.clLoad) window.clLoad(out.data.calls, out.pending);
     save(K.page, page);
     if (!quiet) toast('Up to date');
   } catch (err) {
@@ -261,8 +262,9 @@ function hookBar() {
   const p = $('#popout'); if (p) p.onclick = () => {
     const w = window.open(location.pathname + '?popped=1', 'dript-tool', 'popup=yes,width=400,height=780,left=' + Math.max(0, screen.availWidth - 420) + ',top=40');
     if (!w) toast('Chrome blocked the pop-out: allow pop-ups for this site, or drag the tab out instead');
+    else if (window.clPopped) window.clPopped(); // this window becomes the call list, the pop-out is the tool
   };
-  const o = $('#out'); if (o) o.onclick = () => { ['dript_rep_code', 'dript_rep_page', 'dript_rep_widget_sent'].forEach((k) => localStorage.removeItem(k)); page = null; render(); };
+  const o = $('#out'); if (o) o.onclick = () => { ['dript_rep_code', 'dript_rep_page', 'dript_rep_widget_sent', 'dript_rep_calls', 'dript_rep_outbox'].forEach((k) => localStorage.removeItem(k)); page = null; render(); };
 }
 // The line for the client, in Tim's words.
 function write() {
@@ -513,5 +515,216 @@ render();
 refresh(!!page);
 setInterval(() => { if (document.visibilityState === 'visible' && !document.querySelector('.chip.sel') && !$('#sheet').classList.contains('on')) refresh(true); }, 10 * 60 * 1000);
 </script>
+<section id="cl" hidden>
+  <button id="clbar"><span class="clt">📞 <span id="clowner">Tom</span>’s call list</span><span id="clcount"></span><span class="clchev">▾</span></button>
+  <div id="clbody">
+    <div class="cltop"><input id="clq" placeholder="Search name, phone or suburb" autocomplete="off"><button id="clonly" title="Hide the free times so this window is just the call list">Call list only</button></div>
+    <div class="cltabs"></div>
+    <div id="cllist"></div>
+  </div>
+</section>
+<style>
+#cl{max-width:640px;margin:0 auto;padding:0 18px 110px}
+body.hascl main{padding-bottom:10px}
+body.popped #cl{display:none!important}
+body.clonly main,body.clonly #foot{display:none!important}
+body.clonly #cl{padding-top:16px}
+#clbar{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;padding:14px 16px;border-radius:14px;background:var(--accent);color:#fff;font-weight:700;font-size:15px}
+#clbar .clt{flex:1}#clcount{font-size:12.5px;font-weight:600;opacity:.9}
+.clchev{transition:transform .15s}#cl.open .clchev{transform:rotate(180deg)}
+#clbody{display:none;margin-top:10px}#cl.open #clbody{display:block}
+.cltop{display:flex;gap:6px}
+#clq{flex:1;min-width:0;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+#clonly{all:unset;cursor:pointer;font-size:12px;font-weight:600;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accent)}
+.cltabs{display:flex;gap:4px;margin:10px 0}
+.cltabs button{all:unset;cursor:pointer;font-size:12px;font-weight:600;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card)}
+.cltabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.cltabs b{margin-left:4px;opacity:.75}
+.cl{border:1px solid var(--line);background:var(--card);border-radius:12px;margin-bottom:6px}
+.clh{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:flex-start;width:100%;padding:10px 12px}
+.cldot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:var(--line)}
+.cldot.hot{background:#f04438}.cldot.warm{background:#f79009}.cldot.cold{background:#2e90fa}
+.clm{flex:1;min-width:0}.clm b{font-size:14px}.clm .s{color:var(--muted);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clv{text-align:right;font-weight:700;color:var(--gain);font-size:13.5px;flex:none}.clv small{display:block;font-weight:500;color:var(--muted);font-size:11px}
+.cl .due{color:#d92d20;font-weight:600}
+.clx{display:none;padding:0 12px 12px;border-top:1px solid var(--line)}.cl.on .clx{display:block}
+.clact{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.clact a,.clact button{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;padding:7px 11px;border-radius:9px;border:1px solid var(--line);background:var(--bg)}
+.clact a.call{background:var(--gain);border-color:var(--gain);color:#fff}
+.clact button.bk{background:var(--accent);border-color:var(--accent);color:#fff}
+.clinfo{font-size:12.5px;color:var(--muted);margin:4px 0}.clinfo b{color:var(--ink)}
+.cllog{font-size:12px;margin:8px 0;padding-left:10px;border-left:2px solid var(--line)}.cllog div{margin:3px 0}.cllog span{color:var(--muted)}
+.clout{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 8px}
+.clout button{all:unset;cursor:pointer;text-align:center;font-size:12.5px;font-weight:600;padding:9px 6px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg)}
+.clout button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+.clrow{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap;font-size:12.5px}
+.clrow input{padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+.clrow button{all:unset;cursor:pointer;font-size:12px;padding:5px 9px;border-radius:8px;border:1px solid var(--line)}
+.clnote{width:100%;box-sizing:border-box;min-height:58px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+.clsave{all:unset;cursor:pointer;display:block;text-align:center;margin-top:8px;padding:10px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700}
+.clempty{color:var(--muted);font-size:13px;padding:14px 4px}
+</style>
+<script>
+'use strict';
+// Tom's call list, inside the booking tool (Tim, 2026-12-11: "remove the call list and create a cleaner version inside
+// the tool"). The same data and saving as calls.html?rep=1: each change is a call-list edit sent through the Apps Script
+// (repUpdate), and the office computer applies it within ~5 minutes (GHL + ServiceM8 notes, callbacks). Bookings use
+// the tool's own Book a job / Quote forms, so the call list follows them by itself (rep-follow.ts).
+(() => {
+  const CK = { data: 'dript_rep_calls', out: 'dript_rep_outbox', open: 'dript_rep_cl_open', only: 'dript_rep_cl_only', tab: 'dript_rep_cl_tab' };
+  const OPEN = new Set(['no-followup', 'not-ready', 'cancelled', 'never-quoted', 'lost']);
+  const OUT = [['no-answer', 'No answer'], ['spoke', 'Spoke, still thinking'], ['not-ready', 'Not ready yet'], ['not-interested', 'Not interested'], ['quoted', 'Sent the quote again'], ['dnc', 'Do not contact']];
+  const LABEL = Object.fromEntries(OUT.concat([['booked', 'Booked'], ['note', 'Note']]));
+  const tk = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Brisbane' });
+  const addD = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const day = (d) => new Date(String(d).slice(0, 10) + 'T12:00:00Z').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const bris = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Australia/Brisbane' });
+  const cash = (n) => n ? '$' + Math.round(n).toLocaleString('en-AU') : '';
+  let data = load(CK.data, null), outbox = load(CK.out, []), openKey = null, pick = {};
+  let tab = load(CK.tab, 'list');
+  const leads = () => ((data && data.leads) || []).filter((l) => !String(l.key).startsWith('__') && l.list !== 'email');
+  const temp = (l) => l.temp || l.autoTemp || '';
+  const touched = (l) => (l.log || []).some((e) => e.outcome !== 'agent' && bris(e.at) === tk());
+  const suburb = (l) => { const p = String(l.address || '').split(','); return (p[1] || '').replace(/\bQLD\b|\d{4}/g, '').trim(); };
+  const TABS = [
+    ['list', 'To call', (l) => l.onList && !touched(l), (a, b) => (b.due - a.due) || (b.score - a.score)],
+    ['later', 'Callbacks', (l) => l.nextCall && l.nextCall > tk() && temp(l) !== 'dnc', (a, b) => (a.nextCall + (a.nextTime || '')).localeCompare(b.nextCall + (b.nextTime || ''))],
+    ['today', 'Done today', touched, (a, b) => String((b.log[0] || {}).at).localeCompare(String((a.log[0] || {}).at))],
+    ['all', 'All', () => true, (a, b) => b.score - a.score],
+  ];
+
+  function applyLocal(e) {
+    const l = leads().find((x) => x.key === e.key); if (!l) return;
+    const today = tk();
+    if (e.nextCall !== undefined) l.nextCall = e.nextCall || null;
+    if (e.nextTime !== undefined) l.nextTime = e.nextTime || null;
+    if (e.outcome === 'not-ready') l.category = 'not-ready';
+    if (e.outcome === 'not-interested') l.category = 'lost';
+    if (e.outcome === 'dnc') { l.temp = 'dnc'; l.nextCall = null; l.nextTime = null; }
+    if (e.outcome === 'no-answer' && e.nextCall === undefined && (!l.nextCall || l.nextCall <= today)) l.nextCall = addD(today, 2);
+    else if (e.outcome && e.outcome !== 'note' && e.nextCall === undefined && l.nextCall && l.nextCall <= today) l.nextCall = null;
+    if (e.outcome || (e.note || '').trim()) {
+      const entry = { at: e.at, outcome: e.outcome || 'note', note: (e.note || '').trim(), by: 'You' };
+      l.log = [entry].concat(l.log || []);
+      if (entry.outcome !== 'note') l.lastCall = entry;
+    }
+    l.due = !!l.nextCall && l.nextCall <= today;
+    l.onList = (OPEN.has(l.category) || l.repeatDue) && temp(l) !== 'dnc' && (!l.nextCall || l.nextCall <= today);
+  }
+  let flushing = null;
+  function flush() {
+    if (flushing || !outbox.length) return;
+    flushing = (async () => {
+      while (outbox.length) {
+        const batch = outbox.slice(), failed = [];
+        for (const e of batch) {
+          try {
+            const r = await (await fetch(AGENT_URL, { method: 'POST', body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit: e }) })).json();
+            if (!r.ok) throw new Error(r.error || 'Rejected');
+          } catch { failed.push(e); }
+        }
+        outbox = failed.concat(outbox.filter((e) => !batch.includes(e))); save(CK.out, outbox);
+        if (failed.length) { toast(failed.length + ' change(s) kept on this computer, will send when online'); break; }
+      }
+    })().finally(() => { flushing = null; draw(); });
+  }
+  function send(e) {
+    e.id = 'e' + Date.now() + Math.random().toString(36).slice(2, 7); e.at = new Date().toISOString();
+    applyLocal(e); outbox.push(e); save(CK.out, outbox); save(CK.data, data); flush(); draw();
+  }
+
+  function row(l) {
+    const on = openKey === l.key;
+    const status = l.nextCall && l.nextCall <= tk() ? '<span class="due">Callback due' + (l.nextTime ? ' ' + esc(l.nextTime) : '') + '</span>'
+      : l.nextCall ? 'Call back ' + esc(day(l.nextCall)) + (l.nextTime ? ' ' + esc(l.nextTime) : '')
+      : l.lastCall ? 'Last: ' + esc(LABEL[l.lastCall.outcome] || l.lastCall.outcome) + ' ' + esc(day(bris(l.lastCall.at))) + (l.lastCall.note ? ' · ' + esc(l.lastCall.note) : '')
+      : l.quotedOn ? 'Quoted ' + esc(day(l.quotedOn)) : 'Enquired ' + esc(day(l.enquired || ''));
+    const svc = (l.services || []).join(', ');
+    let x = '';
+    if (on) {
+      const phone = String(l.phone || '').replace(/^\+61/, '0');
+      const jobs = (l.jobs || []).slice(0, 3).map((j) => '#' + esc(j.number) + ' ' + esc(j.status) + (j.total ? ' ' + cash(j.total) : '')).join(' · ');
+      const views = l.proposal && (l.proposal.views || l.proposal.emailOpened) ? (l.proposal.views ? '👁 viewed ' + l.proposal.views + '×' : '✉ opened the quote email') : '';
+      const p = pick[l.key] || {};
+      x = '<div class="clx">'
+        + '<div class="clact">' + (phone ? '<a class="call" href="tel:' + esc(phone) + '">Call ' + esc(phone) + '</a><a href="sms:' + esc(phone) + '">Text</a>' : '') + (l.email ? '<a href="mailto:' + esc(l.email) + '">Email</a>' : '')
+        + '<button class="bk" data-book="job">Book a job</button><button class="bk" data-book="quote">Book a quote visit</button></div>'
+        + '<div class="clinfo"><b>' + esc(l.address || 'No address') + '</b></div>'
+        + (svc ? '<div class="clinfo">Wants: <b>' + esc(svc) + '</b></div>' : '')
+        + (l.jobNote ? '<div class="clinfo">' + esc(l.jobNote) + '</div>' : '')
+        + (jobs || views ? '<div class="clinfo">' + [jobs, views].filter(Boolean).join(' · ') + '</div>' : '')
+        + ((l.log || []).length ? '<div class="cllog">' + l.log.slice(0, 4).map((e) => '<div><span>' + esc(day(bris(e.at))) + ' · ' + esc(e.by || '') + ':</span> ' + esc(LABEL[e.outcome] || e.outcome || 'Note') + (e.note ? ', ' + esc(e.note) : '') + '</div>').join('') + '</div>' : '')
+        + '<div class="clout">' + OUT.map(([k, t]) => '<button data-out="' + k + '" class="' + (p.outcome === k ? 'on' : '') + '">' + t + '</button>').join('') + '</div>'
+        + '<div class="clrow">Call back: <button data-cb="1">Tomorrow</button><button data-cb="2">2 days</button><button data-cb="7">1 week</button><input type="date" class="cbd" value="' + esc(p.nextCall || '') + '"><input type="time" class="cbt" step="900" value="' + esc(p.nextTime || '') + '"></div>'
+        + '<textarea class="clnote" placeholder="What did they say? (goes in GHL and ServiceM8)">' + esc(p.note || '') + '</textarea>'
+        + '<button class="clsave">Save</button></div>';
+    }
+    return '<div class="cl' + (on ? ' on' : '') + '" data-key="' + esc(l.key) + '"><button class="clh"><span class="cldot ' + esc(temp(l)) + '"></span><span class="clm"><b>' + esc(l.name) + '</b>' + (suburb(l) ? ' <span style="color:var(--muted)">· ' + esc(suburb(l)) + '</span>' : '')
+      + '<div class="s">' + status + '</div>' + (svc ? '<div class="s">' + esc(svc) + '</div>' : '') + '</span><span class="clv">' + cash(l.value) + (l.proposal && l.proposal.views ? '<small>👁 ' + l.proposal.views + '</small>' : '') + '</span></button>' + x + '</div>';
+  }
+
+  function draw() {
+    const sec = $('#cl');
+    if (POPPED || !data || !leads().length || !load(K.code, '')) { sec.hidden = true; document.body.classList.remove('hascl'); return; }
+    sec.hidden = false; document.body.classList.add('hascl');
+    sec.classList.toggle('open', !!load(CK.open, false));
+    document.body.classList.toggle('clonly', !!load(CK.only, false) && !!load(CK.open, false));
+    $('#clowner').textContent = data.owner || 'Tom';
+    const L = leads(), q = $('#clq').value.trim().toLowerCase();
+    const counts = Object.fromEntries(TABS.map(([k, , f]) => [k, L.filter(f).length]));
+    $('#clcount').textContent = counts.list + ' to call' + (outbox.length ? ' · ' + outbox.length + ' sending' : '');
+    $('.cltabs').innerHTML = TABS.map(([k, t]) => '<button data-tab="' + k + '" class="' + (tab === k && !q ? 'on' : '') + '">' + t + '<b>' + counts[k] + '</b></button>').join('');
+    const [, , f, sort] = TABS.find((t) => t[0] === tab) || TABS[0];
+    const dig = q.replace(/\D/g, '');
+    const rows = q ? L.filter((l) => String(l.name).toLowerCase().includes(q) || String(l.address).toLowerCase().includes(q) || (dig.length >= 4 && String(l.phone).replace(/\D/g, '').includes(dig))).sort((a, b) => b.score - a.score)
+      : L.filter(f).sort(sort);
+    $('#cllist').innerHTML = rows.slice(0, 80).map(row).join('') || '<div class="clempty">' + (q ? 'No one matches.' : tab === 'list' ? 'Nobody left to call today. Nice work.' : 'Nothing here.') + '</div>';
+  }
+
+  // Events
+  $('#clbar').onclick = () => { save(CK.open, !load(CK.open, false)); if (!load(CK.open, false)) save(CK.only, false); draw(); };
+  $('#clonly').onclick = () => { save(CK.only, !load(CK.only, false)); draw(); };
+  $('#clq').addEventListener('input', () => draw());
+  $('#cl').addEventListener('click', (ev) => {
+    const t = ev.target.closest('button,a'); if (!t) return;
+    if (t.dataset.tab) { tab = t.dataset.tab; save(CK.tab, tab); $('#clq').value = ''; openKey = null; draw(); return; }
+    const card = t.closest('.cl'); if (!card) return;
+    const key = card.dataset.key, l = leads().find((x) => x.key === key);
+    if (t.classList.contains('clh')) { openKey = openKey === key ? null : key; draw(); return; }
+    const p = pick[key] = pick[key] || {};
+    const grab = () => { p.note = card.querySelector('.clnote').value; p.nextCall = card.querySelector('.cbd').value; p.nextTime = card.querySelector('.cbt').value; };
+    if (t.dataset.out) { grab(); p.outcome = p.outcome === t.dataset.out ? null : t.dataset.out; if (p.outcome === 'no-answer' && !p.nextCall) p.nextCall = addD(tk(), 2); draw(); return; }
+    if (t.dataset.cb) { grab(); p.nextCall = addD(tk(), Number(t.dataset.cb)); draw(); return; }
+    if (t.dataset.book) {
+      // Hand over to the tool's own form with this person filled in.
+      const a = String(l.address || '').split(',');
+      openSheet(t.dataset.book);
+      window.pick({ id: l.ghlId || l.key, name: l.name, phone: l.phone || '', email: l.email || '', street: (a[0] || '').trim(), suburb: suburb(l) }, 'from ' + (data.owner || 'Tom') + '’s call list');
+      return;
+    }
+    if (t.classList.contains('clsave')) {
+      grab();
+      if (!p.outcome && !(p.note || '').trim() && !p.nextCall) { toast('Pick what happened, a call back or a note'); return; }
+      const e = { key, outcome: p.outcome || 'note', note: (p.note || '').trim() };
+      if (p.nextCall) { e.nextCall = p.nextCall; e.nextTime = p.nextTime || ''; }
+      delete pick[key]; openKey = null; send(e); toast('Saved'); return;
+    }
+  });
+
+  // Loading: the call list comes with the same repCalls answer as the free times.
+  window.clLoad = (calls, pending) => {
+    if (!calls) return;
+    data = calls;
+    for (const e of (pending || []).concat(outbox)) applyLocal(e);
+    save(CK.data, data); draw();
+  };
+  window.clPopped = () => { save(CK.open, true); save(CK.only, true); draw(); };
+  if (POPPED) document.body.classList.add('popped');
+  if (new URLSearchParams(location.search).has('calls')) save(CK.open, true); // from rep.html's Call list button
+  draw(); flush();
+})();
+</script>
+
 </body>
 </html>
