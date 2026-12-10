@@ -44,6 +44,16 @@
   .acts a.call{background:var(--gain);border-color:var(--gain);color:#fff;font-weight:600}
   details summary{cursor:pointer;color:var(--muted);font-size:14px;margin:16px 0 8px}
   .empty{padding:18px;text-align:center;color:var(--muted)}
+  .times{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:var(--shadow);margin-top:10px}
+  .times h3{margin:0 0 2px;font-size:15px}.times .hint{font-size:12.5px;color:var(--muted)}
+  .slots{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .slot{font:inherit;font-size:13px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left;line-height:1.2}
+  .slot small{display:block;font-size:11px;color:var(--muted)}
+  .slot.on{background:var(--brand);border-color:var(--brand);color:#fff}.slot.on small{color:#fff}
+  .offer{margin-top:10px;background:var(--bg);border-radius:10px;padding:9px 10px;font-size:14px}
+  .offer .bar{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+  .offer button{font:inherit;font-size:13px;padding:6px 12px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+  .offer button.go{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
   .note{font-size:12.5px;color:var(--muted);margin-top:16px}
   .ph{font-size:14px;font-weight:600;color:var(--ink);text-decoration:none;letter-spacing:.02em}
   .tip{background:var(--brand-soft);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--ink-2);margin:14px 0 4px}
@@ -54,6 +64,11 @@
   .log button{font:inherit;font-size:14px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
   .log button.go{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
   .log button:disabled{opacity:.5}
+  .log .did{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .log .did button{font-size:13px;padding:6px 10px;border-radius:999px;background:var(--brand-soft);border-color:var(--brand-soft);color:var(--brand);font-weight:600}
+  .log .cf{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+  .log .cf label{flex:1;min-width:90px;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+  .log .cf input,.log .cf select{font:inherit;font-size:15px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
   .log .hint{font-size:12.5px;color:var(--muted)}
   .res{margin-top:8px;font-size:13.5px;background:var(--surface);border-radius:10px;padding:9px 11px;border:1px solid var(--line)}
   .res ul{margin:6px 0 0;padding-left:18px}.res .w{color:var(--amber)}.res .ok{color:var(--gain);font-weight:600}.res .bad{color:#d92d20;font-weight:600}
@@ -79,7 +94,159 @@ const called = load(K.called, {});           // id -> 'YYYY-MM-DD' the rep ticke
 // notes on their ServiceM8 job, GHL notes, call backs, quote visits and bookings (src/command.ts). On Tim's Mac it shows
 // the plan first ("Do it"); a rep's goes to the office computer and runs within his limits (jobs wait for Tim).
 let openLog = null;                           // person id whose bar is open
-let openMail = null;                          // person id whose email preview is open
+let openMail = null;
+// Text: a draft from Claude (on the Mac) or a plain one (reps' phones), shown to edit; Send goes from GHL (lead-sms.ts).
+let openSms = null;
+// Earliest free job times (Tim, 2026-12-10: combine Who to call with the free slots tool). From the ute calendars in GHL
+// (slots.ts freeSlots). Tap up to 3 to build the offer line; it can be copied or dropped into a text.
+let pick = [];                                // slot start ISOs picked
+let showAll = false;
+const slotList = () => ((data && data.slots) || []).filter(d => !d.blocked).flatMap(d => d.slots.filter(s => s.key !== 'day' && s.free.length).map(s => ({ d, s })));
+function offerLine() {
+  const ps = slotList().filter(x => pick.includes(x.s.start)).sort((a, b) => a.s.start.localeCompare(b.s.start));
+  if (!ps.length) return '';
+  const say = ps.map(x => x.d.long + ' at ' + x.s.time);
+  const list = say.length === 1 ? say[0] : say.slice(0, -1).join(', ') + ' or ' + say[say.length - 1];
+  return 'I can lock you in for ' + list + '. ' + (say.length === 1 ? 'Does that suit you?' : 'Which one suits you best?');
+}
+function timesPanel() {
+  const all = slotList();
+  if (!all.length) return '';
+  const shown = showAll ? all.slice(0, 30) : all.slice(0, 8);
+  const line = offerLine();
+  return `<div class="times"><h3>Earliest free job times</h3><div class="hint">From the ute calendars. Tap a couple to offer them, then copy it or add it to a text.</div>
+    <div class="slots">${shown.map(x => `<button class="slot ${pick.includes(x.s.start) ? 'on' : ''}" data-slot="${esc(x.s.start)}"><b>${esc(x.d.weekday + ' ' + x.d.label)} · ${esc(x.s.time)}</b><small>${x.s.key === 'am' ? 'Morning' : 'Afternoon'} · ${x.s.free.length} ute${x.s.free.length === 1 ? '' : 's'} free</small></button>`).join('')}
+      ${all.length > 8 ? `<button class="slot" data-slotmore>${showAll ? 'Fewer' : 'More times'}</button>` : ''}</div>
+    ${line ? `<div class="offer">${esc(line)}<div class="bar"><button class="go" data-copyoffer>Copy</button>${openSms && sms[openSms] && !sms[openSms].sent ? '<button data-addoffer>Add to the open text</button>' : ''}<button data-clearoffer>Clear</button></div></div>` : ''}</div>`;
+}
+const sms = {};                               // id -> {text, contactId, recent, busy, err, sent}
+const personOf = p => ({ name: p.name, phone: p.phone, email: p.email, address: p.address, where: p.where, stage: p.stage, source: p.source, at: p.at, quote: p.quote ? p.quote.number + (p.quote.total ? ' $' + p.quote.total : '') + ' ' + (p.quote.status || '') : '' });
+function smsTemplate(p) {
+  const pg = load(K.page, null); const who = pg && pg.rep && pg.rep.id !== 'james' ? pg.rep.name : 'Tim';
+  const w = (p.name || '').trim().split(/\s+/)[0] || ''; const first = w.length > 1 && /^[A-Za-z'-]+$/.test(w) ? w[0].toUpperCase() + w.slice(1).toLowerCase() : '';
+  // Same shape as Tim's own texts (lead-sms.ts TIM_EXAMPLE). Swap in a day and time you'll be nearby before sending.
+  const hi = 'Hi ' + (first || 'there') + ', ' + who + ' from Dript Exterior Cleaning here.'; const st = (p.address || '').split(',')[0].trim() || 'your place';
+  if (p.where === 'quoted') return hi + ' Just following up on the quote for ' + st + ". If you've got any questions I'm happy to help, or I can lock in a time that suits. Thank you, " + who;
+  return hi + ' Just following up on your enquiry for ' + st + ". I've got a few quotes nearby over the next few days and I'd be happy to pop by. Just let me know a day and time that suits. Thank you, " + who;
+}
+async function startSms(p) {
+  const st = sms[p.id] = { text: '', busy: true };
+  if (!LOCAL) { st.text = smsTemplate(p); st.busy = false; return draw(); }
+  draw();
+  try {
+    const r = await fetch('/nearby/sms/draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ person: personOf(p) }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'No draft');
+    Object.assign(st, { text: j.text, contactId: j.contactId, recent: j.recent || [] });
+  } catch (e) { st.text = smsTemplate(p); st.err = 'Claude couldn’t draft it (' + (e.message || e) + '), so this is the plain version.'; }
+  st.busy = false; if (openSms === p.id) draw();
+}
+function smsBox(p) {
+  const st = sms[p.id] || {};
+  if (st.sent) return `<div class="log"><div class="res"><span class="ok">Sent ✓</span> ${esc(st.sent)}</div></div>`;
+  if (st.busy) return '<div class="log"><div class="hint">Drafting a text from their details and messages…</div></div>';
+  const recent = (st.recent || []).slice(0, 4).map(m => `<div class="hint">${m.dir === 'inbound' ? '⬅ them' : '➡ us'} · ${esc(new Date(m.at).toLocaleString('en-AU', { timeZone: 'Australia/Brisbane', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))} · ${esc(m.text.slice(0, 120))}</div>`).join('');
+  return `<div class="log" data-smsbox="${esc(p.id)}"><div class="hint" style="margin-bottom:6px">Text to ${esc(fmtPhone(p.phone))} from Dript's GHL number. Change anything, then Send.</div>
+    ${st.err ? `<div class="res" style="margin:0 0 6px"><span class="w">${esc(st.err)}</span></div>` : ''}
+    <textarea data-smst="${esc(p.id)}" style="min-height:110px">${esc(st.text)}</textarea>
+    <div class="bar"><button class="go" data-smsgo="${esc(p.id)}">Send</button><span class="hint">${(st.text || '').length} characters</span></div>
+    ${recent ? '<div style="margin-top:8px"><div class="hint"><b>Last messages</b></div>' + recent + '</div>' : ''}<div data-smsout="${esc(p.id)}"></div></div>`;
+}
+// Confirm visit (visit-confirm.ts): fill in the day and time (from their reply when there is one), review
+// "Are you sure…?", then Approve books the quote visit for whoever's going and texts the client from GHL.
+let openConf = null;
+const conf = {};                              // id -> {date, time, minutes, street, suburb, text, edited, stage, check, busy, done}
+const sender = () => { const pg = load(K.page, null); return LOCAL ? 'Tim' : pg && pg.rep && pg.rep.id !== 'james' ? pg.rep.name : 'Tim'; };
+const firstOf = n => { const w = (n || '').trim().split(/\s+/)[0] || ''; return w.length > 1 && /^[A-Za-z'-]+$/.test(w) ? w[0].toUpperCase() + w.slice(1).toLowerCase() : 'there'; };
+function dayWords(date) {
+  const d = Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
+  const wd = new Date(date + 'T12:00:00+10:00').toLocaleDateString('en-AU', { timeZone: 'Australia/Brisbane', weekday: 'long' });
+  const full = new Date(date + 'T12:00:00+10:00').toLocaleDateString('en-AU', { timeZone: 'Australia/Brisbane', weekday: 'long', day: 'numeric', month: 'long' });
+  return d === 0 ? 'today' : d === 1 ? 'tomorrow (' + wd + ')' : d > 1 && d < 7 ? wd : full;
+}
+function timeWords(t) { const [h, m] = t.split(':').map(Number); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? 'am' : 'pm'); }
+function confText(p, c) { return 'Great, thanks ' + firstOf(p.name) + ". You're all locked in for " + dayWords(c.date) + ' at ' + timeWords(c.time) + ' at ' + c.street + '. See you then. Thank you, ' + sender(); }
+function confInit(p) {
+  const parts = (p.address || '').split(',').map(x => x.trim()).filter(Boolean);
+  const street = /\d/.test(parts[0] || '') ? parts[0] : '';
+  const c = { date: (p.reply && p.reply.date) || '', time: (p.reply && p.reply.time) || '', minutes: 45, street, suburb: p.suburb || parts[1] || (street ? '' : parts[0] || ''), text: '', edited: false, stage: 'form' };
+  if (c.date && c.time && c.street) c.text = confText(p, c);
+  return c;
+}
+function confBox(p) {
+  const c = conf[p.id]; const id = esc(p.id);
+  if (c.done) return `<div class="log"><div class="res"><span class="ok">Confirmed ✓</span> ${esc(c.done)}</div></div>`;
+  const said = p.reply ? `<div class="res" style="margin:0 0 8px">They said: “${esc(p.reply.text)}”</div>` : '';
+  if (c.stage === 'review') {
+    const k = c.check || {};
+    return `<div class="log">${said}<div class="res" style="margin:0"><b>Are you sure you want to confirm ${esc(dayWords(c.date).replace(/ \(.*\)/, "'s"))} appointment with ${esc(p.name)} at ${esc(timeWords(c.time))}?</b>
+      <div class="hint">${esc(dayWords(c.date))}, ${esc(timeWords(c.time))} for ${c.minutes} min at ${esc(c.street)}, ${esc(c.suburb)}. ${esc(sender())} goes.</div>
+      ${k.title ? `<div class="hint">Quoting calendar: “${esc(k.title)}”${k.moves ? ' · ' + esc(k.moves) : ''}</div>` : ''}
+      ${k.clash ? `<div class="w">⚠ ${esc(k.clash)}</div>` : ''}${(k.problems || []).map(x => `<div class="w">⚠ ${esc(x)}</div>`).join('')}
+      <div class="hint" style="margin-top:6px"><b>They get this text from GHL:</b></div><div>${esc(c.text)}</div>
+      <div class="hint">GHL's own quote appointment text and guide may follow, as usual.</div>
+      <div class="bar"><button class="go" data-cgo="${id}" ${(k.problems || []).length ? 'disabled' : ''}>Approve</button><button data-cback="${id}">Change it</button></div><div data-cout="${id}"></div></div></div>`;
+  }
+  return `<div class="log">${said}
+    <div class="cf"><label>Day<input type="date" data-cf="date" data-cid="${id}" value="${esc(c.date)}" min="${today}"></label>
+      <label>Time<input type="time" step="900" data-cf="time" data-cid="${id}" value="${esc(c.time)}"></label>
+      <label>Length<select data-cf="minutes" data-cid="${id}">${[30, 45, 60].map(m => `<option ${c.minutes === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label></div>
+    <div class="cf"><label style="flex:2">Street<input data-cf="street" data-cid="${id}" value="${esc(c.street)}" placeholder="e.g. 14 Dundonald St"></label>
+      <label>Suburb<input data-cf="suburb" data-cid="${id}" value="${esc(c.suburb)}"></label></div>
+    <textarea data-cf="text" data-cid="${id}" placeholder="The confirmation text fills in once the day, time and street are in." style="min-height:80px">${esc(c.text)}</textarea>
+    <div class="bar"><button class="go" data-creview="${id}">Review</button><span class="hint">Nothing is booked or sent until you approve.</span></div><div data-cout="${id}"></div></div>`;
+}
+async function confReview(p, btn) {
+  const c = conf[p.id], out = document.querySelector(`[data-cout="${CSS.escape(p.id)}"]`);
+  const bad = !c.date || !c.time ? 'Pick a day and time' : !/\d/.test(c.street) || !c.suburb ? 'Needs the street address and suburb' : !c.text.trim() ? 'The text is empty' : '';
+  if (bad) { out.innerHTML = `<div class="res bad">${esc(bad)}</div>`; return; }
+  c.check = null;
+  if (LOCAL) {
+    btn.disabled = true; btn.textContent = 'Checking…';
+    try { const r = await fetch('/nearby/confirm/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(confBody(p)) }); c.check = await r.json(); if (!r.ok) throw new Error(c.check.error || 'Check failed'); }
+    catch (e) { btn.disabled = false; btn.textContent = 'Review'; out.innerHTML = `<div class="res bad">${esc(e.message || e)}</div>`; return; }
+  }
+  c.stage = 'review'; draw();
+}
+const confBody = p => { const c = conf[p.id]; return { person: personOf(p), street: c.street, suburb: c.suburb, date: c.date, time: c.time, minutes: c.minutes, text: c.text }; };
+async function confGo(p, btn) {
+  const c = conf[p.id], out = document.querySelector(`[data-cout="${CSS.escape(p.id)}"]`);
+  btn.disabled = true; btn.textContent = LOCAL ? 'Booking and texting…' : 'Sending…';
+  try {
+    if (LOCAL) {
+      const r = await fetch('/nearby/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(confBody(p)) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Didn’t work'); c.done = j.summary;
+    } else {
+      const pg = load(K.page, null); if (!pg || !pg.rep) throw new Error('Open your page first');
+      const id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      const b = confBody(p);
+      const edit = { id, key: '__widget:' + pg.rep.id, at: new Date().toISOString(), note: JSON.stringify({ kind: 'confirm', name: p.name, phone: p.phone, email: p.email, address: p.address, street: b.street, suburb: b.suburb, date: b.date, time: b.time, minutes: b.minutes, body: b.text }) };
+      const res = await fetch(AGENT_URL, { method: 'POST', body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit }) });
+      const o = await res.json(); if (!o.ok) throw new Error(o.error || 'Not sent');
+      c.done = 'Queued: the office computer books it and texts them within about 5 minutes. The result shows on My page → Book → Your requests.';
+    }
+    keep(p.id, `<div class="res"><span class="ok">Visit confirmed ✓</span> ${esc(dayWords(c.date))}, ${esc(timeWords(c.time))}</div>`);
+    called[p.id] = today; save(K.called, called); draw();
+  } catch (e) { out.innerHTML = `<div class="res bad">${esc(e.message || e)}</div>`; btn.disabled = false; btn.textContent = 'Approve'; }
+}
+
+async function sendSms(p, btn) {
+  const st = sms[p.id], out = document.querySelector(`[data-smsout="${CSS.escape(p.id)}"]`);
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    if (LOCAL) {
+      const r = await fetch('/nearby/sms/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ person: personOf(p), body: st.text, contactId: st.contactId || null }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Didn’t send'); st.sent = j.summary;
+    } else {
+      const pg = load(K.page, null); if (!pg || !pg.rep) throw new Error('Open your page first');
+      const id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      const edit = { id, key: '__widget:' + pg.rep.id, at: new Date().toISOString(), note: JSON.stringify({ kind: 'sms', name: p.name, phone: p.phone, email: p.email, address: p.address, body: st.text }) };
+      const res = await fetch(AGENT_URL, { method: 'POST', body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit }) });
+      const o = await res.json(); if (!o.ok) throw new Error(o.error || 'Not sent');
+      st.sent = 'Queued: the office computer sends it from GHL within about 5 minutes.';
+    }
+    keep(p.id, `<div class="res"><span class="ok">Texted ✓</span> ${esc(st.text.slice(0, 140))}</div>`); draw();
+  } catch (e) { out.innerHTML = `<div class="res bad">${esc(e.message || e)}</div>`; btn.disabled = false; btn.textContent = 'Send'; }
+}                          // person id whose email preview is open
 const mails = {};                             // id -> {subject, body} being edited
 const sentMail = load('dript_nearby_mailed', {}); // id -> day this phone sent it (until the list refreshes)
 // The "in your area" email for email-only leads (same words as lead-email.ts areaEmailDraft).
@@ -156,23 +323,29 @@ function row(p) {
         ${p.where === 'waiting' ? '<span class="tag new">new enquiry</span>' : ''}
         ${p.quote ? `<span class="tag q">${esc(p.quote.number)}${p.quote.total ? ' · ' + money(p.quote.total) : ''}</span>` : ''}
         ${p.stage ? `<span class="tag">${esc(p.stage)}</span>` : ''}
+        ${p.reply ? `<span class="tag ${p.reply.mood === 'no' ? 'q' : 'new'}">${p.reply.mood === 'yes' ? '✅' : p.reply.mood === 'no' ? '🛑' : '💬'} replied: “${esc(p.reply.text.slice(0, 70))}${p.reply.text.length > 70 ? '…' : ''}”</span>` : ''}
         <span class="tag">enquired ${esc(ago(p.at))}${p.source ? ' · ' + esc(p.source) : ''}</span></div></div>
-    <div class="acts">${tel ? `<a class="call" href="tel:${esc(tel)}">Call</a><a href="sms:${esc(tel)}">Text</a>` : p.email ? `<a href="mailto:${esc(p.email)}">Email</a>` : ''}
+    <div class="acts">${tel ? `<a class="call" href="tel:${esc(tel)}">Call</a><button data-sms="${esc(p.id)}">${openSms === p.id ? 'Close' : 'Text'}</button>` : p.email ? `<a href="mailto:${esc(p.email)}">Email</a>` : ''}
       ${emailLead(p) ? (p.emailed || sentMail[p.id] ? `<span class="tag new">${LOCAL || p.emailed ? 'Emailed' : 'Email queued'} ${esc(((p.emailed || sentMail[p.id]) + '').slice(5, 10).split('-').reverse().join('/'))}</span>` : `<button class="lg" data-mail-open="${esc(p.id)}">${openMail === p.id ? 'Close email' : 'Draft email'}</button>`) : ''}
-      <button class="lg" data-log="${esc(p.id)}">${openLog === p.id ? 'Close' : 'Log call'}</button>
+      ${tel ? `<button class="lg" data-conf="${esc(p.id)}">${openConf === p.id ? 'Close' : 'Confirm visit'}</button>` : ''}
+      <button class="lg" data-log="${esc(p.id)}">${openLog === p.id ? 'Close' : 'Log action'}</button>
       <button data-done="${esc(p.id)}" title="Tick when you've called">${done ? '✓' : '○'}</button></div>
-    ${openMail === p.id ? mailBox(p) : ''}${openLog === p.id ? logBar(p) : (logRes[p.id] || []).length ? `<div class="log" style="padding:6px 10px">${logRes[p.id][0].html}</div>` : ''}</div>`;
+    ${openConf === p.id ? confBox(p) : ''}${openSms === p.id ? smsBox(p) : ''}${openMail === p.id ? mailBox(p) : ''}${openLog === p.id ? logBar(p) : (logRes[p.id] || []).length ? `<div class="log" style="padding:6px 10px">${logRes[p.id][0].html}</div>` : ''}</div>`;
 }
 
 function logBar(p) {
   const past = (logRes[p.id] || []).map(r => r.html).join('');
   return `<div class="log" data-bar="${esc(p.id)}">
-    <textarea data-t="${esc(p.id)}" placeholder="What happened on the call? What do they want: services, areas, problem spots, storeys, access, when, price, next step. e.g. house wash + roof, 2 storey, moss on back paths, wants it before Xmas, call back Fri 2pm">${esc(drafts[p.id] || '')}</textarea>
+    <div class="did">${DID.map(([k, t]) => `<button data-did="${esc(p.id)}" data-k="${k}">${esc(t)}</button>`).join('')}</div>
+    <textarea data-t="${esc(p.id)}" placeholder="What did you do or what happened? Tap one above if it fits, then add the details. What do they want: services, areas, problem spots, storeys, access, when, price, next step. e.g. house wash + roof, 2 storey, moss on back paths, wants it before Xmas, call back Fri 2pm">${esc(drafts[p.id] || '')}</textarea>
     <div class="bar"><button class="go" data-send="${esc(p.id)}">${LOCAL ? 'Work it out' : 'Log it'}</button>
       <button data-na="${esc(p.id)}">No answer</button>
       <span class="hint">${LOCAL ? 'You see the plan before anything happens.' : 'The office computer does it within about 5 minutes. Jobs you book wait for Tim to confirm.'}</span></div>
     <div data-out="${esc(p.id)}">${past}</div></div>`;
 }
+// Things done outside this page (own phone, own email, a call), so they still get logged everywhere.
+const DID = [['sms', 'Texted from my phone'], ['email', 'Emailed them'], ['spoke', 'Called, spoke to them'], ['vm', 'Left a voicemail'], ['back', 'They called me']];
+const DID_TEXT = { sms: 'Texted them from my own phone: ', email: 'Emailed them from my own email: ', spoke: 'Called and spoke to them. ', vm: 'Called, no answer, left a voicemail. ', back: 'They called me back. ' };
 function contextOf(p) {
   return [`Name: ${p.name}`, p.phone && `Phone: ${p.phone}`, p.email && `Email: ${p.email}`, `Address: ${p.address}`,
     `Enquired: ${(p.at || '').slice(0, 10)}${p.source ? ' (' + p.source + ')' : ''}`, p.stage && `Stage in the quoting tool: ${p.stage}`,
@@ -228,6 +401,7 @@ function render() {
     <div class="find"><input id="sub" list="subs" placeholder="e.g. Redcliffe" value="${esc(view.sub)}" autocomplete="off">
       <datalist id="subs">${data.suburbs.map(s => `<option value="${esc(s[0])}">`).join('')}</datalist>
       <div class="chips"><span>Within</span>${[10, 15, 20, 30].map(m => `<button class="chip ${view.mins === m ? 'on' : ''}" data-m="${m}">${m} min</button>`).join('')}</div></div>
+    <div id="times"></div>
     <div id="out"></div>
     <p class="note">Drive times are estimates from distance, without traffic. Only enquiries with an address are here. ${err ? esc(err) + '. ' : ''}Updated ${esc(new Date(data.builtAt).toLocaleString('en-AU', { timeZone: 'Australia/Brisbane', weekday: 'short', hour: 'numeric', minute: '2-digit' }))}.</p>`;
   const input = document.getElementById('sub');
@@ -236,7 +410,17 @@ function render() {
   draw();
 }
 
+function drawTimes() {
+  const box = document.getElementById('times'); if (!box) return;
+  box.innerHTML = timesPanel();
+  box.querySelectorAll('[data-slot]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.slot; pick = pick.includes(k) ? pick.filter(x => x !== k) : pick.concat(k).slice(-3); drawTimes(); }));
+  const more = box.querySelector('[data-slotmore]'); if (more) more.addEventListener('click', () => { showAll = !showAll; drawTimes(); });
+  const cp = box.querySelector('[data-copyoffer]'); if (cp) cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(offerLine()); cp.textContent = 'Copied ✓'; } catch { cp.textContent = 'Copy failed'; } });
+  const add = box.querySelector('[data-addoffer]'); if (add) add.addEventListener('click', () => { const st = sms[openSms]; if (!st) return; st.text = (st.text || '').replace(/\s*Thank you, (\w+)\s*$/, '') + ' ' + offerLine() + (/Thank you, (\w+)\s*$/.test(st.text || '') ? ' Thank you, ' + (st.text.match(/Thank you, (\w+)\s*$/) || [])[1] : ''); draw(); });
+  const cl = box.querySelector('[data-clearoffer]'); if (cl) cl.addEventListener('click', () => { pick = []; drawTimes(); });
+}
 function draw() {
+  drawTimes();
   const out = document.getElementById('out');
   if (!view.sub.trim()) { out.innerHTML = '<div class="empty">Type a suburb to see who to call.</div>'; return; }
   const pts = places();
@@ -252,9 +436,23 @@ function draw() {
     <div class="sum"><div><b>${near.length}</b><small>to call within ${view.mins} min of ${esc(pts.map(s => s[0]).join(', '))}</small></div>
       <div><b>${near.filter(p => p.where !== 'quoted').length}</b><small>not quoted yet</small></div>
       <div><b>${val ? money(val) : '–'}</b><small>in quotes not booked</small></div></div>
-    <div class="tip"><b>On every call, find out what they want:</b> which services and which areas, problem spots (moss, mould, stains, slippery paths), storeys and access, when they want it done, the price you gave, and who decides. Then tap <b>Log call</b> under their name and type it all in. It goes on their ServiceM8 job for the crew and the notes in GHL, and call backs, quote visits and bookings get made from it.</div>
+    <div class="tip"><b>On every call, find out what they want:</b> which services and which areas, problem spots (moss, mould, stains, slippery paths), storeys and access, when they want it done, the price you gave, and who decides. Then tap <b>Log action</b> under their name and type it all in. Did something outside this page, like a text from your own phone? Log that too, so everyone can see it. It goes on their ServiceM8 job for the crew and the notes in GHL, and call backs, quote visits and bookings get made from it.</div>
     ${near.length ? byGroup(near) : '<div class="empty">Nobody within ' + view.mins + ' minutes. Try a wider drive.</div>'}
     ${further.length ? `<details><summary>A bit further (${view.mins}–${view.mins + 10} min) · ${further.length}</summary>${byGroup(further)}</details>` : ''}`;
+  const person = id => data.people.find(p => p.id === id);
+  out.querySelectorAll('[data-conf]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.conf; openConf = openConf === id ? null : id; if (openConf && (!conf[id] || conf[id].done)) conf[id] = confInit(person(id)); draw(); }));
+  out.querySelectorAll('[data-cf]').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+    const id = el.dataset.cid, c = conf[id], k = el.dataset.cf, p = person(id);
+    if (k === 'text') { c.text = el.value; c.edited = true; return; }
+    c[k] = k === 'minutes' ? Number(el.value) : el.value.trim();
+    if (!c.edited && c.date && c.time && c.street) { c.text = confText(p, c); const t = out.querySelector(`[data-cf="text"][data-cid="${CSS.escape(id)}"]`); if (t) t.value = c.text; }
+  }));
+  out.querySelectorAll('[data-creview]').forEach(b => b.addEventListener('click', () => confReview(person(b.dataset.creview), b)));
+  out.querySelectorAll('[data-cback]').forEach(b => b.addEventListener('click', () => { conf[b.dataset.cback].stage = 'form'; draw(); }));
+  out.querySelectorAll('[data-cgo]').forEach(b => b.addEventListener('click', () => confGo(person(b.dataset.cgo), b)));
+  out.querySelectorAll('[data-sms]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.sms; if (openSms === id) { openSms = null; return draw(); } openSms = id; const st = sms[id]; if (!st || st.sent) startSms(data.people.find(p => p.id === id)); else draw(); }));
+  out.querySelectorAll('[data-smst]').forEach(t => t.addEventListener('input', () => { sms[t.dataset.smst].text = t.value; }));
+  out.querySelectorAll('[data-smsgo]').forEach(b => b.addEventListener('click', () => sendSms(data.people.find(p => p.id === b.dataset.smsgo), b)));
   out.querySelectorAll('[data-mail-open]').forEach(b => b.addEventListener('click', () => { openMail = openMail === b.dataset.mailOpen ? null : b.dataset.mailOpen; draw(); }));
   out.querySelectorAll('[data-ms]').forEach(t => t.addEventListener('input', () => { mails[t.dataset.ms].subject = t.value; }));
   out.querySelectorAll('[data-mb]').forEach(t => t.addEventListener('input', () => { mails[t.dataset.mb].body = t.value; }));
@@ -262,8 +460,12 @@ function draw() {
   out.querySelectorAll('[data-mgo]').forEach(b => b.addEventListener('click', () => sendMail(data.people.find(p => p.id === b.dataset.mgo), b)));
   out.querySelectorAll('[data-log]').forEach(b => b.addEventListener('click', () => { openLog = openLog === b.dataset.log ? null : b.dataset.log; draw();
     const t = out.querySelector(`[data-t="${CSS.escape(b.dataset.log)}"]`); if (t) t.focus(); }));
+  out.querySelectorAll('[data-did]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.did, t = out.querySelector(`[data-t="${CSS.escape(id)}"]`);
+    drafts[id] = DID_TEXT[b.dataset.k] + (drafts[id] || '').replace(/^(Texted them from my own phone: |Emailed them from my own email: |Called and spoke to them\. |Called, no answer, left a voicemail\. |They called me back\. )/, '');
+    t.value = drafts[id]; t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+  }));
   out.querySelectorAll('[data-t]').forEach(t => t.addEventListener('input', () => { drafts[t.dataset.t] = t.value; }));
-  const person = id => data.people.find(p => p.id === id);
   out.querySelectorAll('[data-send]').forEach(b => b.addEventListener('click', () => sendLog(person(b.dataset.send), drafts[b.dataset.send] || '', b)));
   out.querySelectorAll('[data-na]').forEach(b => b.addEventListener('click', () => sendLog(person(b.dataset.na), 'No answer.' + (drafts[b.dataset.na] ? ' ' + drafts[b.dataset.na] : ''), b)));
   out.querySelectorAll('[data-done]').forEach(b => b.addEventListener('click', () => {
