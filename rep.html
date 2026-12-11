@@ -404,24 +404,30 @@ function drawNa() {
   const el = document.getElementById('bkbody');
   el.innerHTML = `<div class="card"><div class="f"><label class="w">Who didn’t answer?<input id="na" placeholder="First and last name" value="${esc(bk.na)}" autocomplete="off"></label></div>
     <button class="send" id="na-send">Log no answer</button><button class="send" id="na-dnc" style="background:var(--red);margin-top:8px">Do not call</button><p class="hint">No answer adds a note in GHL with the time and moves them along the no-answer stages. Do not call moves them to Don’t Contact Again.</p></div>`;
-  let kind = 'noanswer', chosen = null;
-  const go = async (name, ghlId) => {
-    name = (name || '').trim(); if (name.length < 3) { toast('Type their name'); return; }
-    if (!ghlId && chosen && chosen.name === name) ghlId = chosen.id;
-    try { await sendReq({ kind, name, ghlId }); kind = 'noanswer'; bk.na = ''; toast('Sent'); renderBook(); } catch (err) { toast(String(err.message || err)); }
+  // Nothing sends from typing alone (Tim, 2026-12-11): pick the person, then press a button.
+  let kind = 'noanswer', chosen = window.naPicked || null; window.naPicked = null;
+  const btns = () => { ['na-send', 'na-dnc'].forEach(k => { const b = document.getElementById(k); b.disabled = !chosen; b.style.opacity = chosen ? '1' : '.35'; }); document.getElementById('na-send').textContent = chosen ? 'Log no answer: ' + chosen.name : 'Log no answer'; };
+  const go = async () => {
+    if (!chosen) { toast('Pick them from the list first'); return; }
+    const name = chosen.name, ghlId = chosen.id;
+    try { await sendReq({ kind, name, ghlId }); kind = 'noanswer'; chosen = null; bk.na = ''; toast('Sent'); renderBook(); } catch (err) { toast(String(err.message || err)); }
   };
   const na = document.getElementById('na');
   const box = document.createElement('div'); na.parentNode.appendChild(box);
-  const sug = () => { const w = words(na.value); if (!w.length || na.value.trim().length < 2) { box.innerHTML = ''; return; }
+  const pickedLine = () => '<div class="hint">✓ ' + esc(chosen.name) + (chosen.suburb ? ' · ' + esc(chosen.suburb) : '') + (chosen.phone ? ' · ' + esc(chosen.phone) : '') + ': check it is them, then press a button</div>';
+  const sug = () => { if (chosen && na.value === chosen.name) { box.innerHTML = pickedLine(); return; } const w = words(na.value); if (!w.length || na.value.trim().length < 2) { box.innerHTML = ''; return; }
     const hits = people().filter(p => { const pw = words(p.name); return w.every(x => pw.some(y => y.startsWith(x))); }).slice(0, 8);
     box.innerHTML = hits.map((p, i) => `<button class="pk" data-na="${i}"><b>${esc(p.name)}</b> <small>${esc([p.street, p.suburb, p.phone].filter(Boolean).join(' · '))}</small></button>`).join('') || '<div class="hint">No one by that name in GHL in the last year</div>';
-    box.querySelectorAll('[data-na]').forEach(b => b.onclick = () => { chosen = hits[+b.dataset.na]; na.value = bk.na = chosen.name; box.innerHTML = '<div class="hint">✓ ' + esc(chosen.name) + (chosen.suburb ? ' · ' + esc(chosen.suburb) : '') + ': now press No answer or Do not call</div>'; }); };
-  na.addEventListener('input', () => { bk.na = na.value; chosen = null; sug(); }); sug(); na.focus();
-  na.addEventListener('keydown', e => { if (e.key === 'Enter') go(na.value); });
-  document.getElementById('na-send').addEventListener('click', () => { kind = 'noanswer'; go(na.value); });
-  document.getElementById('na-dnc').addEventListener('click', () => { kind = 'dnc'; go(na.value); });
-  window.pickNa = (name, id, k) => { kind = k === 'dnc' ? 'dnc' : 'noanswer'; go(name, id); };
+    box.querySelectorAll('[data-na]').forEach(b => b.onclick = () => { chosen = hits[+b.dataset.na]; na.value = bk.na = chosen.name; box.innerHTML = pickedLine(); btns(); }); };
+  na.addEventListener('input', () => { bk.na = na.value; chosen = null; btns(); sug(); });
+  if (chosen) na.value = bk.na = chosen.name;
+  sug(); btns(); na.focus();
+  document.getElementById('na-send').addEventListener('click', () => { kind = 'noanswer'; go(); });
+  document.getElementById('na-dnc').addEventListener('click', () => { kind = 'dnc'; go(); });
 }
+
+// A pick from a "which one?" reply only selects them in the No answer tab; they still press the button.
+window.pickNa = (name, id, suburb) => { window.naPicked = { name, id, suburb }; bk.tab = 'noanswer'; renderBook(); };
 
 function drawReqs() {
   const el = document.getElementById('reqs');
@@ -434,7 +440,7 @@ function drawReqs() {
       <div class="s">${esc(fmtDT(r.at))}${r.summary ? ' · ' + esc(r.summary) : ''}</div>
       ${r.error ? `<div class="s" style="color:var(--red)">${esc(r.error)}</div>` : ''}
       ${r.steps && r.steps.length ? `<ul>${r.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-      ${r.picks ? r.picks.map(p => `<button class="pk" onclick="pickNa(${esc(JSON.stringify(p.name))}, ${esc(JSON.stringify(p.id))}, ${esc(JSON.stringify(r.kind))})">${esc(p.name)}${p.suburb ? ' · ' + esc(p.suburb) : ''}</button>`).join('') : ''}</div>`));
+      ${r.picks ? r.picks.map(p => `<button class="pk" onclick="pickNa(${esc(JSON.stringify(p.name))}, ${esc(JSON.stringify(p.id))}, ${esc(JSON.stringify(p.suburb || ''))})">${esc(p.name)}${p.suburb ? ' · ' + esc(p.suburb) : ''}</button>`).join('') : ''}</div>`));
   el.innerHTML = rows.length ? rows.join('') : '<div class="empty">Nothing sent yet</div>';
   if (waiting.length && !drawReqs.t) drawReqs.t = setTimeout(() => { drawReqs.t = null; refresh(true); }, 60000);
 }

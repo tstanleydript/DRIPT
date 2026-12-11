@@ -467,7 +467,18 @@ function draw() {
   }));
   out.querySelectorAll('[data-t]').forEach(t => t.addEventListener('input', () => { drafts[t.dataset.t] = t.value; }));
   out.querySelectorAll('[data-send]').forEach(b => b.addEventListener('click', () => sendLog(person(b.dataset.send), drafts[b.dataset.send] || '', b)));
-  out.querySelectorAll('[data-na]').forEach(b => b.addEventListener('click', () => sendLog(person(b.dataset.na), 'No answer.' + (drafts[b.dataset.na] ? ' ' + drafts[b.dataset.na] : ''), b)));
+  // Two taps (Tim, 2026-12-11): the first asks "No answer for <name>?", the second logs it.
+  out.querySelectorAll('[data-na]').forEach(b => b.addEventListener('click', () => {
+    const p = person(b.dataset.na);
+    if (!b.dataset.sure) {
+      b.dataset.sure = '1'; b.textContent = 'Tap again: no answer for ' + String(p && p.name || '').split(' ')[0] + '?';
+      b.style.background = '#d92d20'; b.style.color = '#fff';
+      clearTimeout(b._t); b._t = setTimeout(() => { delete b.dataset.sure; b.textContent = 'No answer'; b.style.background = ''; b.style.color = ''; }, 4000);
+      return;
+    }
+    clearTimeout(b._t); delete b.dataset.sure;
+    sendLog(p, 'No answer.' + (drafts[b.dataset.na] ? ' ' + drafts[b.dataset.na] : ''), b);
+  }));
   out.querySelectorAll('[data-done]').forEach(b => b.addEventListener('click', () => {
     const id = b.dataset.done; if (called[id]) delete called[id]; else called[id] = today; save(K.called, called); draw();
   }));

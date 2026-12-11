@@ -138,7 +138,15 @@ main{max-width:520px;padding:0 12px 120px}h1{font-size:18px}
 .st{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px}.st.ok{background:var(--gainbg);color:var(--gain)}.st.wait{background:#3a2a10;color:#f5a524}.st.bad{background:#3b1a18;color:#f97066}.st.pick{background:#23264a;color:#8b91ff}
 #reqs .pk{all:unset;cursor:pointer;display:inline-block;font-size:12.5px;padding:4px 9px;border-radius:8px;border:1px solid var(--accent);color:var(--accent);margin:5px 5px 0 0}
 .pop{margin:10px 0 0;padding:9px 11px;border-radius:11px;border:1px dashed var(--line);font-size:12px;color:var(--muted)}
-#nachosen{font-size:12.5px;color:var(--gain);margin-top:6px}
+#nachosen{font-size:13px;color:var(--gain);margin-top:8px;font-weight:600}
+.lgstep{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:16px 2px 6px}
+.lgin{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px}
+.lgbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lgbtns button,.lgsend{all:unset;box-sizing:border-box;text-align:center;cursor:pointer;padding:11px;border-radius:10px;font-weight:700;background:var(--accent);color:#fff}
+.lgbtns button.dnc{background:#d92d20}
+.lgsend{display:block;width:100%;margin-top:8px}
+#lgnote{width:100%;box-sizing:border-box;margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+#reqs summary{cursor:pointer;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:0 2px 6px;list-style:none}
 #sheet{top:34px}::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:#2a303a;border-radius:3px}::-webkit-scrollbar-track{background:transparent}
 
 </style>
@@ -146,11 +154,17 @@ main{max-width:520px;padding:0 12px 120px}h1{font-size:18px}
 <body class="half widget">
 <main id="app"></main>
 <div id="bar"><textarea id="msg" spellcheck="false"></textarea><div class="row"><button id="clear">Clear</button><button id="copy">Copy</button></div></div>
-<div id="foot" style="display:none"><button id="openbook">＋ Book a job</button><button id="openquote" class="alt">＋ Quote</button><button id="openna" class="alt">No answer</button></div>
+<div id="foot" style="display:none"><button id="openbook">＋ Book a job</button><button id="openquote" class="alt">＋ Quote</button><button id="openna" class="alt">Log a call</button></div>
 <div id="sheet">
-  <div class="kind"><button data-k="job" class="on">Book a job</button><button data-k="quote">Quote</button><button data-k="na">No answer</button></div>
-  <div id="napanel"><div class="hint" style="margin-top:8px">Just called someone and they didn't pick up? Type their name and hit enter. It goes in GHL with the time and moves them along the no-answer stages. <b>Do not call</b> moves them to Don't Contact Again instead.</div>
-  <div class="narow"><input id="naname" placeholder="Their name, e.g. Andrea Turvey" autocomplete="off"><button id="nasend">Send</button><button id="nadnc" style="background:#d92d20">Do not call</button></div><div id="nasugg"></div><div id="nachosen"></div>
+  <div class="kind"><button data-k="job" class="on">Book a job</button><button data-k="quote">Quote</button><button data-k="na">Log a call</button></div>
+  <div id="napanel">
+  <div class="lgstep">1 · Who did you call?</div>
+  <input id="naname" class="lgin" placeholder="Start typing their name" autocomplete="off"><div id="nasugg"></div><div id="nachosen"></div>
+  <div class="lgstep">2 · What happened?</div>
+  <div class="lgbtns"><button id="nasend">No answer</button><button id="nadnc" class="dnc">Do not call</button></div>
+  <textarea id="lgnote" rows="3" placeholder="Or write what happened, e.g. Spoke to her, wants a quote for the roof too, call back Thursday arvo"></textarea>
+  <button id="lgsend" class="lgsend">Send what happened</button>
+  <div class="hint" style="margin-top:10px">No answer moves them along the no-answer stages. Do not call takes them off for good. What you write goes in GHL and ServiceM8, and any call back or booking in it gets set up for you.</div>
   <div class="acts"><button id="naclose">Close</button></div></div>
   <div class="hint forj" style="margin-top:8px">Fill this in when a client says yes. Press Send: the office computer books it within about 5 minutes.</div>
   <div class="hint forq" style="margin-top:8px">They want a quote: a visit on the quoting calendar, or an online quote with no visit.</div>
@@ -229,7 +243,7 @@ function dayRow(d) {
 }
 function render() {
   const app = $('#app');
-  const bar = '<div class="wbar2"><span class="wtitle">Dript · Free slots</span>' + (POPPED ? '' : '<button id="popout" title="Open as its own small window">⧉ Pop out</button>') + (load(K.code, '') ? '<button id="out" title="Sign out">Sign out</button>' : '') + '</div>';
+  const bar = '<div class="wbar2"><span class="wtitle">Dript · Free slots</span>' + (POPPED ? '' : '<button id="popout" title="Open as its own small window">⧉ Pop out</button>') + (load(K.code, '') ? '<button id="out" title="Sign out">Sign out</button>' : '') + (page && page.team ? '<button id="tm" aria-label="More" style="all:unset;cursor:pointer;width:22px;text-align:center;opacity:.55">⋯</button>' : '') + '</div>';
   if (!load(K.code, '')) {
     $('#foot').style.display = 'none';
     app.innerHTML = bar + '<div class="gate"><h1>Booking tool</h1><p>Enter your code to open it.</p><input type="password" id="code" autocomplete="off" inputmode="numeric" placeholder="Your code"><button id="go">Open</button></div>';
@@ -258,7 +272,26 @@ function render() {
   document.querySelectorAll('button.chip').forEach((c) => c.onclick = () => { c.classList.toggle('sel'); write(); });
   $('#refresh').onclick = () => refresh(false);
 }
+// Tim's login only (page.team): a quiet ⋯ in the top bar opens a bubble with who has the tool open and what they've
+// done lately. Tapping the bubble hides it, so nothing shows when he screenshares with the reps.
+function teamBubble() {
+  let b = document.getElementById('tmb');
+  if (b) { b.remove(); return; }
+  const ago = (iso) => { if (!iso) return 'not seen yet'; const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 11 ? 'active now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; };
+  const what = { job: 'Job', quote: 'Quote visit', online: 'Online quote', noanswer: 'No answer', dnc: 'Do not call', log: 'Call logged', email: 'Email', sms: 'Text', confirm: 'Visit confirmed', reply: 'They replied' };
+  const t = (iso) => new Date(iso).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' });
+  b = document.createElement('div'); b.id = 'tmb';
+  b.style.cssText = 'position:fixed;top:44px;right:10px;z-index:50;width:min(340px,calc(100vw - 20px));max-height:70vh;overflow:auto;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.35);font-size:12.5px;cursor:pointer';
+  b.innerHTML = '<div style="font-size:10.5px;color:var(--muted);margin-bottom:6px">Tap to hide · updates every few minutes</div>' + (page.team || []).map((p) => {
+    const on = p.lastSeen && Date.now() - Date.parse(p.lastSeen) < 11 * 60000;
+    return '<div style="margin:8px 0 10px"><b style="font-size:14px">' + esc(p.name) + '</b> <span style="color:' + (on ? 'var(--gain)' : 'var(--muted)') + '">' + (on ? '● ' : '') + esc(ago(p.lastSeen)) + '</span>'
+      + (p.actions.length ? p.actions.slice(0, 8).map((a) => '<div style="margin-top:3px;color:var(--muted)">' + esc(t(a.at)) + ' · <span style="color:var(--ink)">' + esc(what[a.kind] || a.kind) + ': ' + esc(a.client) + '</span>' + (a.status === 'error' ? ' <span style="color:#f97066">didn’t work</span>' : a.status === 'pick' ? ' <span style="color:#f79009">picking</span>' : '') + '</div>').join('') : '<div style="color:var(--muted);margin-top:3px">Nothing in the last 3 days</div>') + '</div>';
+  }).join('');
+  b.onclick = () => b.remove();
+  document.body.appendChild(b);
+}
 function hookBar() {
+  const tm = $('#tm'); if (tm) tm.onclick = teamBubble;
   const p = $('#popout'); if (p) p.onclick = () => {
     const w = window.open(location.pathname + '?popped=1', 'dript-tool', 'popup=yes,width=400,height=780,left=' + Math.max(0, screen.availWidth - 420) + ',top=40');
     if (!w) toast('Chrome blocked the pop-out: allow pop-ups for this site, or drag the tab out instead');
@@ -473,24 +506,43 @@ $('#book').onclick = async () => {
   busy = false; syncQkind();
 };
 
-// No answer / do not call: type a name; suggestions only select (the buttons send).
+// No answer / do not call (Tim, 2026-12-11): nothing sends from typing alone. Pick the person from the list, then press
+// Send or Do not call; the buttons stay off until someone is picked.
 let naChosen = null;
-async function naSend(kind, name, ghlId) {
-  name = (name || '').trim(); if (name.length < 3) { toast('Type their name'); return; }
-  if (!ghlId && naChosen && naChosen.name === name) ghlId = naChosen.id;
-  try { await sendReq({ kind, name, ghlId }); toast('Sent'); $('#naname').value = ''; naChosen = null; $('#nasugg').innerHTML = ''; $('#nachosen').textContent = ''; }
+function naButtons() {
+  const on = !!naChosen;
+  ['#nasend', '#nadnc', '#lgsend'].forEach((k) => { $(k).disabled = !on; $(k).style.opacity = on ? '1' : '.35'; $(k).style.cursor = on ? 'pointer' : 'not-allowed'; });
+}
+function naSelect(p) {
+  naChosen = p; $('#naname').value = p.name; $('#nasugg').innerHTML = '';
+  $('#nachosen').textContent = '✓ ' + p.name + (p.suburb ? ' · ' + p.suburb : '') + (p.phone ? ' · ' + p.phone : '') + ': check it is them';
+  naButtons();
+}
+async function naSend(kind) {
+  if (!naChosen) { toast('Pick them from the list first'); return; }
+  const name = naChosen.name, ghlId = naChosen.id;
+  try { await sendReq({ kind, name, ghlId }); toast('Sent'); $('#naname').value = ''; naChosen = null; $('#nasugg').innerHTML = ''; $('#nachosen').textContent = ''; naButtons(); }
   catch (e) { toast(e.message); }
 }
 $('#naname').addEventListener('input', () => {
-  naChosen = null; $('#nachosen').textContent = '';
+  naChosen = null; $('#nachosen').textContent = ''; naButtons();
   const w = words($('#naname').value); if (!w.length || $('#naname').value.trim().length < 2) { $('#nasugg').innerHTML = ''; return; }
   const hits = people().filter((p) => { const pw = words(p.name); return w.every((x) => pw.some((y) => y.startsWith(x))); }).slice(0, 6);
-  $('#nasugg').innerHTML = hits.length ? '<div class="h" style="font-size:11.5px;color:var(--muted);padding:6px 2px 2px">In GHL</div>' + hits.map((p, i) => '<button data-i="' + i + '" style="all:unset;display:block;cursor:pointer;padding:6px 9px;border-radius:8px;font-size:13px"><b>' + esc(p.name) + '</b> <small style="color:var(--muted)">' + esc([p.suburb, p.phone].filter(Boolean).join(' · ')) + '</small></button>').join('') : '';
-  $('#nasugg').querySelectorAll('button').forEach((b) => b.onclick = () => { naChosen = hits[+b.dataset.i]; $('#naname').value = naChosen.name; $('#nasugg').innerHTML = ''; $('#nachosen').textContent = '✓ ' + naChosen.name + (naChosen.suburb ? ' · ' + naChosen.suburb : '') + ': now press Send or Do not call'; });
+  $('#nasugg').innerHTML = hits.length ? hits.slice(0, 4).map((p, i) => '<button data-i="' + i + '" style="all:unset;display:block;cursor:pointer;padding:7px 10px;border-radius:8px;font-size:13.5px"><b>' + esc(p.name) + '</b> <small style="color:var(--muted)">' + esc(p.suburb || '') + '</small></button>').join('') : '<small style="color:var(--muted);padding:6px 2px;display:block">No one by that name</small>';
+  $('#nasugg').querySelectorAll('button').forEach((b) => b.onclick = () => naSelect(hits[+b.dataset.i]));
 });
-$('#naname').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); naSend('noanswer', $('#naname').value); } });
-$('#nasend').onclick = () => naSend('noanswer', $('#naname').value);
-$('#nadnc').onclick = () => naSend('dnc', $('#naname').value);
+$('#naname').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+$('#nasend').onclick = () => naSend('noanswer');
+$('#lgsend').onclick = async () => {
+  if (!naChosen) { toast('Pick who you called first'); return; }
+  const notes = $('#lgnote').value.trim(); if (!notes) { toast('Write what happened first'); return; }
+  const p = naChosen;
+  const context = ['Name: ' + p.name, p.phone && 'Phone: ' + p.phone, p.email && 'Email: ' + p.email, (p.street || p.suburb) && 'Address: ' + [p.street, p.suburb].filter(Boolean).join(', ')].filter(Boolean).join('\n');
+  try { await sendReq({ kind: 'log', name: p.name, notes, context, ghlId: p.id }); toast('Sent'); $('#lgnote').value = ''; $('#naname').value = ''; naChosen = null; $('#nachosen').textContent = ''; naButtons(); }
+  catch (e) { toast(e.message); }
+};
+$('#nadnc').onclick = () => naSend('dnc');
+naButtons();
 
 // Your requests: waiting ones from this browser, results from the office computer.
 function drawReqs() {
@@ -498,21 +550,28 @@ function drawReqs() {
   const done = (page.widget && page.widget.requests) || [];
   const byId = new Map(done.map((r) => [r.id, r]));
   const waiting = sentList().filter((s) => !byId.has(s.id) && Date.now() - Date.parse(s.at) < 2 * 86400000);
-  const label = { job: 'Job', quote: 'Quote visit', online: 'Online quote', noanswer: 'No answer', dnc: 'Do not call' };
+  const label = { job: 'Job', quote: 'Quote visit', online: 'Online quote', noanswer: 'No answer', dnc: 'Do not call', log: 'Call logged' };
   const t = (s) => new Date(s).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' });
   const rows = waiting.map((s) => '<div class="r"><b>' + esc(s.client) + '</b> · ' + esc(label[s.kind] || s.kind) + '<span class="st wait">Waiting</span><br><small>Sent ' + esc(t(s.at)) + '</small></div>')
     .concat(done.slice(0, 15).map((r) => '<div class="r"><b>' + esc(r.client) + '</b> · ' + esc(label[r.kind] || r.kind) + '<span class="st ' + (r.status === 'done' ? 'ok' : r.status === 'pick' ? 'pick' : 'bad') + '">' + (r.status === 'done' ? 'Done' : r.status === 'pick' ? 'Pick one' : 'Didn’t work') + '</span><br><small>' + esc(t(r.at)) + (r.summary ? ' · ' + esc(r.summary) : '') + '</small>'
       + (r.error ? '<br><small style="color:#f97066">' + esc(r.error) + '</small>' : '') + (r.steps && r.steps.length ? '<ul>' + r.steps.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '')
       + (r.picks ? r.picks.map((p, i) => '<button class="pk" data-r="' + esc(r.id) + '" data-i="' + i + '">' + esc(p.name) + (p.suburb ? ' · ' + esc(p.suburb) : '') + '</button>').join('') : '') + '</div>'));
-  el.innerHTML = '<h4>Your requests <button class="lnk" id="reqref" style="float:right;font-size:11px">↻</button></h4>' + (rows.length ? rows.join('') : '<small style="color:var(--muted)">Nothing sent yet</small>');
+  const needs = done.filter((r) => r.status === 'pick' || r.status === 'error').length;
+  el.innerHTML = '<details' + (needs || waiting.length ? ' open' : '') + '><summary>Your recent requests (' + rows.length + ')' + (needs ? ' · ' + needs + ' need you' : '') + ' ▸</summary><button class="lnk" id="reqref" style="font-size:11px">↻ Refresh</button>' + (rows.length ? rows.join('') : '<small style="color:var(--muted)">Nothing sent yet</small>') + '</details>';
   $('#reqref').onclick = () => refresh(false);
-  el.querySelectorAll('.pk').forEach((b) => b.onclick = () => { const r = byId.get(b.dataset.r); const p = r.picks[+b.dataset.i]; naSend(r.kind === 'dnc' ? 'dnc' : 'noanswer', p.name, p.id); });
+  el.querySelectorAll('.pk').forEach((b) => b.onclick = () => { const r = byId.get(b.dataset.r); const p = r.picks[+b.dataset.i]; openSheet('na'); naSelect(p); });
   if (waiting.length && !drawReqs.t) drawReqs.t = setTimeout(() => { drawReqs.t = null; refresh(true); }, 60000);
 }
 
 setKind('job');
 render();
 refresh(!!page);
+async function ping() {
+  if (document.visibilityState !== 'visible' || !page || !page.rep || !load(K.code, '')) return;
+  const edit = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), key: '__widget:' + page.rep.id, at: new Date().toISOString(), note: JSON.stringify({ kind: 'ping' }) };
+  try { await fetch(AGENT_URL, { method: 'POST', body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit }) }); } catch {}
+}
+setTimeout(ping, 20000); setInterval(ping, 5 * 60 * 1000);
 setInterval(() => { if (document.visibilityState === 'visible' && !document.querySelector('.chip.sel') && !$('#sheet').classList.contains('on')) refresh(true); }, 10 * 60 * 1000);
 </script>
 <section id="cl" hidden>
@@ -588,10 +647,10 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
   const touched = (l) => (l.log || []).some((e) => e.outcome !== 'agent' && bris(e.at) === tk());
   const suburb = (l) => { const p = String(l.address || '').split(','); return (p[1] || '').replace(/\bQLD\b|\d{4}/g, '').trim(); };
   const TABS = [
-    ['list', 'To call', (l) => l.onList && !touched(l), (a, b) => (b.due - a.due) || (b.score - a.score)],
-    ['later', 'Callbacks', (l) => l.nextCall && l.nextCall > tk() && temp(l) !== 'dnc', (a, b) => (a.nextCall + (a.nextTime || '')).localeCompare(b.nextCall + (b.nextTime || ''))],
-    ['today', 'Done today', touched, (a, b) => String((b.log[0] || {}).at).localeCompare(String((a.log[0] || {}).at))],
-    ['all', 'All', () => true, (a, b) => b.score - a.score],
+    ['list', 'Call today', (l) => l.onList && !touched(l), (a, b) => (b.due - a.due) || (b.score - a.score)],
+    ['later', 'Call back later', (l) => l.nextCall && l.nextCall > tk() && temp(l) !== 'dnc', (a, b) => (a.nextCall + (a.nextTime || '')).localeCompare(b.nextCall + (b.nextTime || ''))],
+    ['today', 'Called today', touched, (a, b) => String((b.log[0] || {}).at).localeCompare(String((a.log[0] || {}).at))],
+    ['all', 'Everyone', () => true, (a, b) => b.score - a.score],
   ];
 
   function applyLocal(e) {
@@ -634,34 +693,36 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
     applyLocal(e); outbox.push(e); save(CK.out, outbox); save(CK.data, data); flush(); draw();
   }
 
+  // Read-only and plain (Tim, 2026-12-11): the important details, clearly. Calls are logged with the tool above
+  // (No answer, Book a job, Quote), which updates this list by itself.
+  const WHAT = { 'no-answer': 'No answer', spoke: 'Spoke to them', quoted: 'Sent the quote', 'not-ready': 'Not ready yet', booked: 'Booked', 'not-interested': 'Not interested', dnc: 'Asked not to be called', note: 'Note' };
+  const who = (b) => String(b || '').replace(/\s*\(pc\)$/i, '').replace(/^agent$/i, 'Office');
   function row(l) {
     const on = openKey === l.key;
-    const status = l.nextCall && l.nextCall <= tk() ? '<span class="due">Callback due' + (l.nextTime ? ' ' + esc(l.nextTime) : '') + '</span>'
-      : l.nextCall ? 'Call back ' + esc(day(l.nextCall)) + (l.nextTime ? ' ' + esc(l.nextTime) : '')
-      : l.lastCall ? 'Last: ' + esc(LABEL[l.lastCall.outcome] || l.lastCall.outcome) + ' ' + esc(day(bris(l.lastCall.at))) + (l.lastCall.note ? ' · ' + esc(l.lastCall.note) : '')
-      : l.quotedOn ? 'Quoted ' + esc(day(l.quotedOn)) : 'Enquired ' + esc(day(l.enquired || ''));
+    const status = l.nextCall && l.nextCall <= tk() ? '<span class="due">Call back today' + (l.nextTime ? ' at ' + esc(l.nextTime) : '') + '</span>'
+      : l.nextCall ? 'Call back ' + esc(day(l.nextCall)) + (l.nextTime ? ' at ' + esc(l.nextTime) : '')
+      : touched(l) ? 'Called today'
+      : l.lastCall ? 'Last call ' + esc(day(bris(l.lastCall.at))) + ': ' + esc(WHAT[l.lastCall.outcome] || 'Note')
+      : l.quotedOn ? 'Quoted ' + esc(day(l.quotedOn)) + ', not called yet' : 'Not called yet';
     const svc = (l.services || []).join(', ');
     let x = '';
     if (on) {
       const phone = String(l.phone || '').replace(/^\+61/, '0');
-      const jobs = (l.jobs || []).slice(0, 3).map((j) => '#' + esc(j.number) + ' ' + esc(j.status) + (j.total ? ' ' + cash(j.total) : '')).join(' · ');
-      const views = l.proposal && (l.proposal.views || l.proposal.emailOpened) ? (l.proposal.views ? '👁 viewed ' + l.proposal.views + '×' : '✉ opened the quote email') : '';
-      const p = pick[l.key] || {};
+      const opened = l.proposal && (l.proposal.views || l.proposal.emailOpened);
+      const quote = l.quotedOn || l.value ? (l.value ? cash(l.value) + ' quote' : 'Quote') + (l.quotedOn ? ' sent ' + esc(day(l.quotedOn)) : '') + (opened ? '. They opened it' + (l.proposal.views > 1 ? ' ' + l.proposal.views + ' times' : '') + '.' : '.') : '';
+      const talk = (l.log || []).filter((e) => e.outcome !== 'agent').slice(0, 3).map((e) => '<div><span>' + esc(day(bris(e.at))) + (who(e.by) ? ', ' + esc(who(e.by)) : '') + ':</span> ' + esc(WHAT[e.outcome] || 'Note') + (e.note ? '. ' + esc(e.note) : '') + '</div>').join('');
       x = '<div class="clx">'
-        + '<div class="clact">' + (phone ? '<a class="call" href="tel:' + esc(phone) + '">Call ' + esc(phone) + '</a><a href="sms:' + esc(phone) + '">Text</a>' : '') + (l.email ? '<a href="mailto:' + esc(l.email) + '">Email</a>' : '')
-        + '<button class="bk" data-book="job">Book a job</button><button class="bk" data-book="quote">Book a quote visit</button></div>'
-        + '<div class="clinfo"><b>' + esc(l.address || 'No address') + '</b></div>'
+        + (phone ? '<div class="clact"><a class="call" href="tel:' + esc(phone) + '">Call ' + esc(phone) + '</a><a href="sms:' + esc(phone) + '">Text</a>' + (l.email ? '<a href="mailto:' + esc(l.email) + '">Email</a>' : '') + '</div>' : '')
+        + '<div class="clinfo"><b>' + esc(l.address || 'No address yet') + '</b></div>'
         + (svc ? '<div class="clinfo">Wants: <b>' + esc(svc) + '</b></div>' : '')
-        + (l.jobNote ? '<div class="clinfo">' + esc(l.jobNote) + '</div>' : '')
-        + (jobs || views ? '<div class="clinfo">' + [jobs, views].filter(Boolean).join(' · ') + '</div>' : '')
-        + ((l.log || []).length ? '<div class="cllog">' + l.log.slice(0, 4).map((e) => '<div><span>' + esc(day(bris(e.at))) + ' · ' + esc(e.by || '') + ':</span> ' + esc(LABEL[e.outcome] || e.outcome || 'Note') + (e.note ? ', ' + esc(e.note) : '') + '</div>').join('') + '</div>' : '')
-        + '<div class="clout">' + OUT.map(([k, t]) => '<button data-out="' + k + '" class="' + (p.outcome === k ? 'on' : '') + '">' + t + '</button>').join('') + '</div>'
-        + '<div class="clrow">Call back: <button data-cb="1">Tomorrow</button><button data-cb="2">2 days</button><button data-cb="7">1 week</button><input type="date" class="cbd" value="' + esc(p.nextCall || '') + '"><input type="time" class="cbt" step="900" value="' + esc(p.nextTime || '') + '"></div>'
-        + '<textarea class="clnote" placeholder="What did they say? (goes in GHL and ServiceM8)">' + esc(p.note || '') + '</textarea>'
-        + '<button class="clsave">Save</button></div>';
+        + (quote ? '<div class="clinfo">' + quote + '</div>' : '')
+        + (l.jobNote ? '<div class="clinfo">Office notes: ' + esc(l.jobNote) + '</div>' : '')
+        + (talk ? '<div class="clinfo" style="margin-top:8px">What happened so far:</div><div class="cllog">' + talk + '</div>' : '')
+        + '<div class="clact" style="margin-top:12px"><button class="bk" data-book="job">Book a job</button><button class="bk" data-book="quote">Book a quote visit</button><button data-na="1">Log a call</button></div>'
+        + '<div class="clinfo" style="font-size:11.5px">These open the tool with them filled in. You still check and press Send.</div></div>';
     }
-    return '<div class="cl' + (on ? ' on' : '') + '" data-key="' + esc(l.key) + '"><button class="clh"><span class="cldot ' + esc(temp(l)) + '"></span><span class="clm"><b>' + esc(l.name) + '</b>' + (suburb(l) ? ' <span style="color:var(--muted)">· ' + esc(suburb(l)) + '</span>' : '')
-      + '<div class="s">' + status + '</div>' + (svc ? '<div class="s">' + esc(svc) + '</div>' : '') + '</span><span class="clv">' + cash(l.value) + (l.proposal && l.proposal.views ? '<small>👁 ' + l.proposal.views + '</small>' : '') + '</span></button>' + x + '</div>';
+    return '<div class="cl' + (on ? ' on' : '') + '" data-key="' + esc(l.key) + '"><button class="clh"><span class="clm"><b>' + esc(l.name) + '</b>' + (suburb(l) ? ' <span style="color:var(--muted)">· ' + esc(suburb(l)) + '</span>' : '')
+      + '<div class="s">' + status + '</div>' + (svc ? '<div class="s">' + esc(svc) + '</div>' : '') + '</span><span class="clv">' + cash(l.value) + '</span></button>' + x + '</div>';
   }
 
   function draw() {
@@ -692,24 +753,10 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
     const card = t.closest('.cl'); if (!card) return;
     const key = card.dataset.key, l = leads().find((x) => x.key === key);
     if (t.classList.contains('clh')) { openKey = openKey === key ? null : key; draw(); return; }
-    const p = pick[key] = pick[key] || {};
-    const grab = () => { p.note = card.querySelector('.clnote').value; p.nextCall = card.querySelector('.cbd').value; p.nextTime = card.querySelector('.cbt').value; };
-    if (t.dataset.out) { grab(); p.outcome = p.outcome === t.dataset.out ? null : t.dataset.out; if (p.outcome === 'no-answer' && !p.nextCall) p.nextCall = addD(tk(), 2); draw(); return; }
-    if (t.dataset.cb) { grab(); p.nextCall = addD(tk(), Number(t.dataset.cb)); draw(); return; }
-    if (t.dataset.book) {
-      // Hand over to the tool's own form with this person filled in.
-      const a = String(l.address || '').split(',');
-      openSheet(t.dataset.book);
-      window.pick({ id: l.ghlId || l.key, name: l.name, phone: l.phone || '', email: l.email || '', street: (a[0] || '').trim(), suburb: suburb(l) }, 'from ' + (data.owner || 'Tom') + '’s call list');
-      return;
-    }
-    if (t.classList.contains('clsave')) {
-      grab();
-      if (!p.outcome && !(p.note || '').trim() && !p.nextCall) { toast('Pick what happened, a call back or a note'); return; }
-      const e = { key, outcome: p.outcome || 'note', note: (p.note || '').trim() };
-      if (p.nextCall) { e.nextCall = p.nextCall; e.nextTime = p.nextTime || ''; }
-      delete pick[key]; openKey = null; send(e); toast('Saved'); return;
-    }
+    const a = String(l.address || '').split(',');
+    const them = { id: l.ghlId || l.key, name: l.name, phone: l.phone || '', email: l.email || '', street: (a[0] || '').trim(), suburb: suburb(l) };
+    if (t.dataset.book) { openSheet(t.dataset.book); window.pick(them, 'from ' + (data.owner || 'Tom') + '’s call list'); return; }
+    if (t.dataset.na) { openSheet('na'); naSelect(them); return; }
   });
 
   // Loading: the call list comes with the same repCalls answer as the free times.
