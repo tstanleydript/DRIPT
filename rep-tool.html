@@ -138,6 +138,7 @@ main{max-width:520px;padding:0 12px 120px}h1{font-size:18px}
 .st{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px}.st.ok{background:var(--gainbg);color:var(--gain)}.st.wait{background:#3a2a10;color:#f5a524}.st.bad{background:#3b1a18;color:#f97066}.st.pick{background:#23264a;color:#8b91ff}
 #reqs .pk{all:unset;cursor:pointer;display:inline-block;font-size:12.5px;padding:4px 9px;border-radius:8px;border:1px solid var(--accent);color:var(--accent);margin:5px 5px 0 0}
 .pop{margin:10px 0 0;padding:9px 11px;border-radius:11px;border:1px dashed var(--line);font-size:12px;color:var(--muted)}
+.spamb{all:unset;cursor:pointer;font-size:12px;font-weight:600;color:#d92d20;padding:4px 6px}
 .msgbox{margin-top:8px;padding:10px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
 .msgbox input,.msgbox textarea{width:100%;box-sizing:border-box;margin-bottom:6px;font:inherit;font-size:14px}
 .nbt{display:flex;align-items:stretch;border-radius:18px;background:var(--gainbg);border:1.5px solid color-mix(in srgb,var(--gain) 35%,transparent);overflow:hidden;margin-top:6px}
@@ -175,7 +176,7 @@ main{max-width:520px;padding:0 12px 120px}h1{font-size:18px}
   <div class="lgstep">1 · Who did you call?</div>
   <input id="naname" class="lgin" placeholder="Start typing their name" autocomplete="off"><div id="nasugg"></div><div id="nachosen"></div>
   <div class="lgstep">2 · What happened?</div>
-  <div class="lgbtns"><button id="nasend">No answer</button><button id="nadnc" class="dnc">Do not call</button></div>
+  <div class="lgbtns"><button id="nasend">No answer</button><button id="nadnc" class="dnc">Do not call</button><button id="naspam" class="dnc">Block (spam)</button></div>
   <textarea id="lgnote" rows="3" placeholder="Or write what happened, e.g. Spoke to her, wants a quote for the roof too, call back Thursday arvo"></textarea>
   <button id="lgsend" class="lgsend">Send what happened</button>
   <div class="hint" style="margin-top:10px">No answer moves them along the no-answer stages. Do not call takes them off for good. What you write goes in GHL and ServiceM8, and any call back or booking in it gets set up for you.</div>
@@ -257,7 +258,7 @@ function dayRow(d) {
 }
 function render() {
   const app = $('#app');
-  const bar = '<div class="wbar2"><span class="wtitle">Dript · Free slots</span>' + (POPPED ? '' : '<button id="popout" title="Open as its own small window">⧉ Pop out</button>') + (load(K.code, '') ? '<button id="out" title="Sign out">Sign out</button>' : '') + (page && page.team ? '<button id="tm" aria-label="More" style="all:unset;cursor:pointer;width:22px;text-align:center;opacity:.55">⋯</button>' : '') + '</div>';
+  const bar = '<div class="wbar2"><span class="wtitle">Dript · Booking tool</span>' + (POPPED ? '' : '<button id="popout" title="Open as its own small window">⧉ Pop out</button>') + (load(K.code, '') ? '<button id="out" title="Sign out">Sign out</button>' : '') + (page && page.team ? '<button id="tm" aria-label="More" style="all:unset;cursor:pointer;width:22px;text-align:center;opacity:.55">⋯</button>' : '') + '</div>';
   if (!load(K.code, '')) {
     $('#foot').style.display = 'none';
     app.innerHTML = bar + '<div class="gate"><h1>Booking tool</h1><p>Enter your code to open it.</p><input type="password" id="code" autocomplete="off" inputmode="numeric" placeholder="Your code"><button id="go">Open</button></div>';
@@ -276,7 +277,7 @@ function render() {
     + (next ? '<div class="next"><span class="dot"></span><div><b>Next free: ' + esc(next.d.long) + ', ' + esc(next.s.time) + '</b><br><span>' + next.s.free.length + ' ute' + (next.s.free.length === 1 ? '' : 's') + ' free that ' + (next.s.key === 'am' ? 'morning' : 'afternoon') + '</span></div></div>' : '')
     + '<div class="seg"><button data-v="half" class="' + (document.body.classList.contains('whole') ? '' : 'on') + '">Half days</button><button data-v="whole" class="' + (document.body.classList.contains('whole') ? 'on' : '') + '">Full days</button></div>'
     + (body || '<p class="empty">No free times yet.</p>')
-    + (POPPED ? '' : '<div class="pop">Tip: press <b>⧉ Pop out</b> for a thin window you can park anywhere on your screen. Or drag this tab out of Chrome and make the window narrow.</div>');
+    + (POPPED ? '' : '<div class="pop">Tip: press <b>⧉ Pop out</b> and the whole tool opens in a small window that stays on top of everything else, so you can keep it beside the call list or any other app.</div>');
   hookBar();
   document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => {
     document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x === b));
@@ -292,7 +293,7 @@ function teamBubble() {
   let b = document.getElementById('tmb');
   if (b) { b.remove(); return; }
   const ago = (iso) => { if (!iso) return 'not seen yet'; const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 11 ? 'active now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago'; };
-  const what = { job: 'Job', quote: 'Quote visit', online: 'Online quote', noanswer: 'No answer', dnc: 'Do not call', log: 'Call logged', email: 'Email', sms: 'Text', confirm: 'Visit confirmed', reply: 'They replied' };
+  const what = { job: 'Job', quote: 'Quote visit', online: 'Online quote', noanswer: 'No answer', dnc: 'Do not call', spam: 'Blocked (spam)', log: 'Call logged', email: 'Email', sms: 'Text', confirm: 'Visit confirmed', reply: 'They replied' };
   const t = (iso) => new Date(iso).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' });
   b = document.createElement('div'); b.id = 'tmb';
   b.style.cssText = 'position:fixed;top:44px;right:10px;z-index:50;width:min(340px,calc(100vw - 20px));max-height:70vh;overflow:auto;padding:12px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 12px 40px rgba(0,0,0,.35);font-size:12.5px;cursor:pointer';
@@ -306,7 +307,23 @@ function teamBubble() {
 }
 function hookBar() {
   const tm = $('#tm'); if (tm) tm.onclick = teamBubble;
-  const p = $('#popout'); if (p) p.onclick = () => {
+  const p = $('#popout'); if (p) p.onclick = async () => {
+    // Chrome's picture-in-picture window stays on top of every other window (Tim, 2026-12-11). The whole tool runs inside it.
+    if (window.documentPictureInPicture) {
+      try {
+        const pip = await documentPictureInPicture.requestWindow({ width: 400, height: 760 });
+        pip.document.title = 'Dript booking tool';
+        pip.document.body.style.cssText = 'margin:0;background:#0d1117';
+        const fr = pip.document.createElement('iframe');
+        fr.src = location.origin + location.pathname + '?popped=1';
+        fr.style.cssText = 'border:0;width:100vw;height:100vh;display:block';
+        fr.allow = 'clipboard-write';
+        pip.document.body.appendChild(fr);
+        if (window.clPopped) window.clPopped();
+        pip.addEventListener('pagehide', () => { if (window.clUnpopped) window.clUnpopped(); });
+        return;
+      } catch (e) { /* fall back to a normal pop-up window */ }
+    }
     const w = window.open(location.pathname + '?popped=1', 'dript-tool', 'popup=yes,width=400,height=780,left=' + Math.max(0, screen.availWidth - 420) + ',top=40');
     if (!w) toast('Chrome blocked the pop-out: allow pop-ups for this site, or drag the tab out instead');
     else if (window.clPopped) window.clPopped(); // this window becomes the call list, the pop-out is the tool
@@ -617,7 +634,7 @@ $('#book').onclick = async () => {
 let naChosen = null;
 function naButtons() {
   const on = !!naChosen;
-  ['#nasend', '#nadnc', '#lgsend'].forEach((k) => { $(k).disabled = !on; $(k).style.opacity = on ? '1' : '.35'; $(k).style.cursor = on ? 'pointer' : 'not-allowed'; });
+  ['#nasend', '#nadnc', '#naspam', '#lgsend'].forEach((k) => { $(k).disabled = !on; $(k).style.opacity = on ? '1' : '.35'; $(k).style.cursor = on ? 'pointer' : 'not-allowed'; });
 }
 function naSelect(p) {
   naChosen = p; $('#naname').value = p.name; $('#nasugg').innerHTML = '';
@@ -628,7 +645,7 @@ async function naSend(kind) {
   if (!naChosen) { toast('Pick them from the list first'); return; }
   const name = naChosen.name, ghlId = naChosen.id, phone = naChosen.phone || "";
   // Close straight away and send in the background (Tim, 2026-12-11: it took ages and didn't go back to the list).
-  naReset(); closeSheet(); toast((kind === 'dnc' ? 'Do not call: ' : 'No answer: ') + name + ' ✓');
+  naReset(); closeSheet(); toast((kind === 'dnc' ? 'Do not call: ' : kind === 'spam' ? 'Blocked: ' : 'No answer: ') + name + ' ✓');
   if (window.clMarked) window.clMarked({ kind, ghlId, phone });
   sendQuiet({ kind, name, ghlId });
 }
@@ -656,6 +673,7 @@ $('#lgsend').onclick = async () => {
   sendQuiet({ kind: 'log', name: p.name, notes, context, ghlId: p.id });
 };
 $('#nadnc').onclick = () => naSend('dnc');
+$('#naspam').onclick = () => naSend('spam');
 naButtons();
 
 // Your requests: waiting ones from this browser, results from the office computer.
@@ -692,7 +710,7 @@ setInterval(() => { if (document.visibilityState === 'visible' && !document.quer
   <button id="clbar"><span class="clt">📞 Call list</span><span id="clcount"></span><span class="clchev">▾</span></button>
   <div id="clbody">
     <div class="cltop"><input id="clq" placeholder="Search name, phone or suburb" autocomplete="off"><button id="clonly" title="Hide the free times so this window is just the call list">Call list only</button></div>
-    <div class="clview"><button data-view="new">🔥 New leads <b id="nlcount"></b></button><button data-view="tom"><span id="clowner">Tom</span>’s list</button></div>
+    <div class="clview"><button data-view="new">🔥 New leads <b id="nlcount"></b><small>Needs a quote</small></button><button data-view="tom">Previous Quotes<small>Need to be re-activated and closed</small><span id="clowner" hidden></span></button></div>
     <div class="cltabs"></div>
     <div id="cllist"></div>
   </div>
@@ -716,6 +734,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
 .clview button{all:unset;cursor:pointer;text-align:center;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:13.5px}
 .clview button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
 .clview b{color:#d92d20;margin-left:4px}
+.clview small{display:block;font-size:11px;font-weight:600;color:var(--gain);margin-top:2px}
 .age{font-weight:700;color:#d92d20}.age.old{color:var(--muted);font-weight:600}
 .cltabs button{all:unset;cursor:pointer;font-size:12px;font-weight:600;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card)}
 .cltabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -764,6 +783,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
   let tab = load(CK.tab, 'list');
   let view = load('dript_rep_cl_view', 'new');
   const newL = () => (page && page.newLeads) || [];
+  let spamArm = null; // Block needs a second tap (no one-tap sends)
   // ---------- Text / Email: written here and sent from GHL by the office computer (Tim, 2026-12-11), never the phone's own apps.
   const msgs = {};
   const sender = () => (page && page.rep && page.rep.id !== 'james' ? page.rep.name : 'Tim');
@@ -799,6 +819,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
       + '<div class="clinfo">Came in ' + esc(new Date(l.at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' })) + (l.source ? ' from ' + esc(l.source) : '') + '</div>'
       + (window.nbFor ? window.nbFor('nl:' + l.id, { phone: l.phone, suburb: (String(l.address || '').split(',')[1] || '').replace(/\bQLD\b|\d{4}/g, '').trim() }) : '')
       + '<div class="clact" style="margin-top:12px"><button class="bk" data-book="quote">Book a quote visit</button><button data-na="1">Log a call</button><button data-book="job">Book a job</button></div>'
+      + '<div style="text-align:right;margin-top:8px"><button data-spam="1" class="spamb">' + (spamArm === 'nl:' + l.id ? 'Tap again to block as spam' : 'Block (spam)') + '</button></div>'
       + '<div class="clinfo" style="font-size:11.5px">These open the tool with them filled in. You still check and press Send.</div></div>' : '';
     return '<div class="cl' + (on ? ' on' : '') + '" data-key="nl:' + esc(l.id) + '"><button class="clh"><span class="clm"><b>' + esc(l.name) + '</b>' + (sub ? ' <span style="color:var(--muted)">· ' + esc(sub) + '</span>' : '')
       + '<div class="s"><span class="age' + (mins > 180 ? ' old' : '') + '">' + esc(sinceTxt(l.at)) + '</span> · ' + esc(STAGE[l.stage] || l.stage) + '</div>' + (l.wants ? '<div class="s">' + esc(l.wants) + '</div>' : '') + '</span></button>' + x + '</div>';
@@ -949,6 +970,12 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
       const them0 = { id: n.ghlId || null, name: n.name, phone: n.phone || '', email: n.email || '', street: (a0[0] || '').trim(), suburb: (a0[1] || '').replace(/\bQLD\b|\d{4}/g, '').trim() };
       if (t.dataset.book) { openSheet(t.dataset.book); window.pick(them0, 'new lead'); if (n.wants) { const c = $('#crew'); if (c && !c.value) c.value = 'Wants: ' + n.wants + (n.notes ? '. ' + n.notes : ''); } return; }
       if (t.dataset.na) { openSheet('na'); naSelect(them0); return; }
+      if (t.dataset.spam) {
+        if (spamArm !== key) { spamArm = key; draw(); setTimeout(() => { if (spamArm === key) { spamArm = null; draw(); } }, 4000); return; }
+        spamArm = null; openKey = null;
+        page.newLeads = page.newLeads.filter((x) => x !== n); draw(); toast('Blocked: ' + n.name + ' ✓');
+        sendQuiet({ kind: 'spam', name: n.name, ghlId: n.ghlId, phone: n.phone }); return;
+      }
       return;
     }
     const l = leads().find((x) => x.key === key);
@@ -975,6 +1002,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
     l.log = [{ at: new Date().toISOString(), outcome: req.kind === 'noanswer' ? 'no-answer' : req.kind === 'dnc' ? 'dnc' : 'note', by: 'you' }].concat(l.log || []);
     save(CK.data, data); draw();
   };
+  window.clUnpopped = () => { save(CK.only, false); draw(); };
   window.clPopped = () => { save(CK.open, true); save(CK.only, true); draw(); };
   if (POPPED) document.body.classList.add('popped');
   if (new URLSearchParams(location.search).has('calls')) save(CK.open, true); // from rep.html's Call list button
