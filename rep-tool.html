@@ -759,6 +759,11 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
     sec.classList.toggle('open', !!load(CK.open, false));
     document.body.classList.toggle('clonly', !!load(CK.only, false) && !!load(CK.open, false));
     $('#clowner').textContent = (data && data.owner) || 'Tom';
+    const hasTom = !!(data && leads().length); // logins without Tom's list (Phoenix) only get New leads
+    if (!hasTom) view = 'new';
+    $('.clview').style.gridTemplateColumns = hasTom ? '1fr 1fr' : '1fr';
+    document.querySelector('.clview [data-view="tom"]').style.display = hasTom ? '' : 'none';
+    $('#clbar .clt').textContent = hasTom ? '📞 Call list' : '🔥 New leads';
     document.querySelectorAll('.clview button').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
     $('#nlcount').textContent = newL().length || '';
     if (view === 'new') {
