@@ -138,6 +138,8 @@ main{max-width:520px;padding:0 12px 120px}h1{font-size:18px}
 .st{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px}.st.ok{background:var(--gainbg);color:var(--gain)}.st.wait{background:#3a2a10;color:#f5a524}.st.bad{background:#3b1a18;color:#f97066}.st.pick{background:#23264a;color:#8b91ff}
 #reqs .pk{all:unset;cursor:pointer;display:inline-block;font-size:12.5px;padding:4px 9px;border-radius:8px;border:1px solid var(--accent);color:var(--accent);margin:5px 5px 0 0}
 .pop{margin:10px 0 0;padding:9px 11px;border-radius:11px;border:1px dashed var(--line);font-size:12px;color:var(--muted)}
+.msgbox{margin-top:8px;padding:10px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.msgbox input,.msgbox textarea{width:100%;box-sizing:border-box;margin-bottom:6px;font:inherit;font-size:14px}
 .nbt{display:flex;align-items:stretch;border-radius:18px;background:var(--gainbg);border:1.5px solid color-mix(in srgb,var(--gain) 35%,transparent);overflow:hidden;margin-top:6px}
 .nbt button{all:unset;cursor:pointer;box-sizing:border-box}
 .nbt .nb-e{width:44px;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:var(--gain)}
@@ -762,6 +764,25 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
   let tab = load(CK.tab, 'list');
   let view = load('dript_rep_cl_view', 'new');
   const newL = () => (page && page.newLeads) || [];
+  // ---------- Text / Email: written here and sent from GHL by the office computer (Tim, 2026-12-11), never the phone's own apps.
+  const msgs = {};
+  const sender = () => (page && page.rep && page.rep.id !== 'james' ? page.rep.name : 'Tim');
+  const firstOf = (n) => { const w = String(n || '').trim().split(/\s+/)[0] || ''; return w.length > 1 && /^[A-Za-z'-]+$/.test(w) ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''; };
+  function msgDraft(kind, l) {
+    const who = sender(), first = firstOf(l.name), st = String(l.address || '').split(',')[0].trim() || 'your place';
+    const quoted = !!(l.quotedOn || l.value);
+    if (kind === 'sms') return { body: 'Hi ' + (first || 'there') + ', ' + who + ' from Dript Exterior Cleaning here. ' + (quoted ? 'Just following up on the quote for ' + st + ". If you've got any questions I'm happy to help, or I can lock in a time that suits." : 'Just following up on your enquiry for ' + st + ". I've got a few quotes nearby over the next few days and I'd be happy to pop by. Just let me know a day and time that suits.") + ' Thank you, ' + who };
+    return { subject: quoted ? 'Your Dript quote for ' + st : 'Your Dript Exterior Cleaning enquiry', body: 'Hi ' + (first || 'there') + ',\n\n' + (quoted ? 'Just following up on the quote for ' + st + ". If you've got any questions I'm happy to help, or I can lock in a time that suits you." : 'Thanks for your enquiry for ' + st + ". I've got a few quotes nearby over the next few days and I'd be happy to pop by. Just reply with a day and time that suits, or your mobile and I'll give you a call.") + '\n\nThank you,\n' + who + '\nDript Exterior Cleaning' };
+  }
+  function msgRow(key, phone, l) {
+    const m = msgs[key];
+    let h = (phone || l.email) ? '<div class="clact">' + (phone ? '<a class="call" href="tel:' + esc(phone) + '">Call ' + esc(phone) + '</a><button data-msg="sms"' + (m && m.kind === 'sms' ? ' class="bk"' : '') + '>Text</button>' : '') + (l.email ? '<button data-msg="email"' + (m && m.kind === 'email' ? ' class="bk"' : '') + '>Email</button>' : '') + '</div>' : '';
+    if (m) h += '<div class="msgbox">' + '<div class="clinfo" style="margin:0 0 6px">' + (m.kind === 'sms' ? 'Text to ' + esc(phone) : 'Email to ' + esc(l.email)) + ', sent from GHL</div>'
+      + (m.kind === 'email' ? '<input data-msgf="subject" value="' + esc(m.subject) + '">' : '')
+      + '<textarea data-msgf="body" rows="' + (m.kind === 'sms' ? 5 : 9) + '">' + esc(m.body) + '</textarea>'
+      + '<div class="clact" style="margin-top:6px"><button class="bk" data-msgsend="1">Send ' + (m.kind === 'sms' ? 'text' : 'email') + '</button><button data-msgcancel="1">Cancel</button></div></div>';
+    return h;
+  }
   const sinceTxt = (iso) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)); return m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm ago' : Math.floor(m / 1440) + (m < 2880 ? ' day ago' : ' days ago'); };
   const STAGE = { 'New Lead': 'New, not called yet', '': 'New, not called yet', "Didn't Answer - Day 1, First Call": 'Called once, no answer', "Didn't Answer - Day 1, Second Call": 'Called twice, no answer', "Didn't Answer - Day 2": 'No answer, day 2' };
   function nlRow(l) {
@@ -770,7 +791,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
     const phone = String(l.phone || '').replace(/^\+61/, '0');
     const sub = String(l.address || '').split(',').slice(1).join(',').replace(/\bQLD\b|\d{4}/g, '').trim() || String(l.address || '').split(',')[0];
     const x = on ? '<div class="clx">'
-      + (phone ? '<div class="clact"><a class="call" href="tel:' + esc(phone) + '">Call ' + esc(phone) + '</a><a href="sms:' + esc(phone) + '">Text</a>' + (l.email ? '<a href="mailto:' + esc(l.email) + '">Email</a>' : '') + '</div>' : '')
+      + msgRow('nl:' + l.id, phone, l)
       + '<div class="clinfo"><b>' + esc(l.address || 'No address given') + '</b></div>'
       + (l.wants ? '<div class="clinfo">Wants: <b>' + esc(l.wants) + '</b></div>' : '')
       + (l.timing ? '<div class="clinfo">When: <b>' + esc(l.timing) + '</b></div>' : '')
@@ -852,7 +873,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
       const quote = l.quotedOn || l.value ? (l.value ? cash(l.value) + ' quote' : 'Quote') + (l.quotedOn ? ' sent ' + esc(day(l.quotedOn)) : '') + (opened ? '. They opened it' + (l.proposal.views > 1 ? ' ' + l.proposal.views + ' times' : '') + '.' : '.') : '';
       const talk = (l.log || []).filter((e) => e.outcome !== 'agent').slice(0, 3).map((e) => '<div><span>' + esc(day(bris(e.at))) + (who(e.by) ? ', ' + esc(who(e.by)) : '') + ':</span> ' + esc(WHAT[e.outcome] || 'Note') + (e.note ? '. ' + esc(e.note) : '') + '</div>').join('');
       x = '<div class="clx">'
-        + (phone ? '<div class="clact"><a class="call" href="tel:' + esc(phone) + '">Call ' + esc(phone) + '</a><a href="sms:' + esc(phone) + '">Text</a>' + (l.email ? '<a href="mailto:' + esc(l.email) + '">Email</a>' : '') + '</div>' : '')
+        + msgRow(l.key, phone, l)
         + '<div class="clinfo"><b>' + esc(l.address || 'No address yet') + '</b></div>'
         + (svc ? '<div class="clinfo">Wants: <b>' + esc(svc) + '</b></div>' : '')
         + (quote ? '<div class="clinfo">' + quote + '</div>' : '')
@@ -902,12 +923,25 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
   $('#clbar').onclick = () => { save(CK.open, !load(CK.open, false)); if (!load(CK.open, false)) save(CK.only, false); draw(); };
   $('#clonly').onclick = () => { save(CK.only, !load(CK.only, false)); draw(); };
   $('#clq').addEventListener('input', () => draw());
+  $('#cl').addEventListener('input', (ev) => { const f = ev.target.dataset && ev.target.dataset.msgf; if (!f) return; const card = ev.target.closest('.cl'); if (card && msgs[card.dataset.key]) msgs[card.dataset.key][f] = ev.target.value; });
   $('#cl').addEventListener('click', (ev) => {
     const t = ev.target.closest('button,a'); if (!t) return;
     if (t.dataset.view) { view = t.dataset.view; save('dript_rep_cl_view', view); openKey = null; draw(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; save(CK.tab, tab); $('#clq').value = ''; openKey = null; draw(); return; }
     const card = t.closest('.cl'); if (!card) return;
     const key = card.dataset.key;
+    const ml = key.startsWith('nl:') ? newL().find((x) => 'nl:' + x.id === key) : leads().find((x) => x.key === key);
+    if (ml && t.dataset.msg) { msgs[key] = msgs[key] && msgs[key].kind === t.dataset.msg ? undefined : Object.assign({ kind: t.dataset.msg }, msgDraft(t.dataset.msg, ml)); if (!msgs[key]) delete msgs[key]; draw(); return; }
+    if (ml && t.dataset.msgcancel) { delete msgs[key]; draw(); return; }
+    if (ml && t.dataset.msgsend) {
+      const m = msgs[key]; if (!m || !String(m.body).trim()) { toast('Write the message first'); return; }
+      const req = { kind: m.kind, name: ml.name, phone: ml.phone || '', email: ml.email || '', address: ml.address || '', ghlId: ml.ghlId || null, body: String(m.body).trim() };
+      if (m.kind === 'email') req.subject = String(m.subject || '').trim() || 'Dript Exterior Cleaning';
+      delete msgs[key];
+      if (window.clMarked) window.clMarked({ kind: m.kind, ghlId: req.ghlId, phone: req.phone });
+      draw(); toast((m.kind === 'sms' ? 'Text' : 'Email') + ' to ' + ml.name + ' is on its way from GHL ✓');
+      sendQuiet(req); return;
+    }
     if (key.startsWith('nl:')) {
       const n = newL().find((x) => 'nl:' + x.id === key); if (!n) return;
       if (t.classList.contains('clh')) { openKey = openKey === key ? null : key; draw(); return; }

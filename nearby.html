@@ -325,7 +325,7 @@ function row(p) {
         ${p.stage ? `<span class="tag">${esc(p.stage)}</span>` : ''}
         ${p.reply ? `<span class="tag ${p.reply.mood === 'no' ? 'q' : 'new'}">${p.reply.mood === 'yes' ? '✅' : p.reply.mood === 'no' ? '🛑' : '💬'} replied: “${esc(p.reply.text.slice(0, 70))}${p.reply.text.length > 70 ? '…' : ''}”</span>` : ''}
         <span class="tag">enquired ${esc(ago(p.at))}${p.source ? ' · ' + esc(p.source) : ''}</span></div></div>
-    <div class="acts">${tel ? `<a class="call" href="tel:${esc(tel)}">Call</a><button data-sms="${esc(p.id)}">${openSms === p.id ? 'Close' : 'Text'}</button>` : p.email ? `<a href="mailto:${esc(p.email)}">Email</a>` : ''}
+    <div class="acts">${tel ? `<a class="call" href="tel:${esc(tel)}">Call</a><button data-sms="${esc(p.id)}">${openSms === p.id ? 'Close' : 'Text'}</button>` : ''}
       ${emailLead(p) ? (p.emailed || sentMail[p.id] ? `<span class="tag new">${LOCAL || p.emailed ? 'Emailed' : 'Email queued'} ${esc(((p.emailed || sentMail[p.id]) + '').slice(5, 10).split('-').reverse().join('/'))}</span>` : `<button class="lg" data-mail-open="${esc(p.id)}">${openMail === p.id ? 'Close email' : 'Draft email'}</button>`) : ''}
       ${tel ? `<button class="lg" data-conf="${esc(p.id)}">${openConf === p.id ? 'Close' : 'Confirm visit'}</button>` : ''}
       <button class="lg" data-log="${esc(p.id)}">${openLog === p.id ? 'Close' : 'Log action'}</button>
