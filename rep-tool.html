@@ -138,6 +138,9 @@ main{max-width:520px;padding:0 12px 120px}h1{font-size:18px}
 .st{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px}.st.ok{background:var(--gainbg);color:var(--gain)}.st.wait{background:#3a2a10;color:#f5a524}.st.bad{background:#3b1a18;color:#f97066}.st.pick{background:#23264a;color:#8b91ff}
 #reqs .pk{all:unset;cursor:pointer;display:inline-block;font-size:12.5px;padding:4px 9px;border-radius:8px;border:1px solid var(--accent);color:var(--accent);margin:5px 5px 0 0}
 .pop{margin:10px 0 0;padding:9px 11px;border-radius:11px;border:1px dashed var(--line);font-size:12px;color:var(--muted)}
+#qsugg .bt{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;margin:6px 0 0;padding:8px 10px;border-radius:10px;background:var(--gainbg);border:1.5px solid transparent}
+#qsugg .bt:hover{border-color:var(--gain)}#qsugg .bt b{color:var(--gain)}#qsugg .bt small{display:block;color:var(--muted);font-size:11.5px}
+#qsugg .bth{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:10px 2px 0}
 #nachosen{font-size:13px;color:var(--gain);margin-top:8px;font-weight:600}
 .lgstep{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:16px 2px 6px}
 .lgin{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px}
@@ -176,7 +179,7 @@ main{max-width:520px;padding:0 12px 120px}h1{font-size:18px}
   <label class="opt" style="margin-top:8px"><input type="checkbox" id="addrtbc"><span><b>Address not confirmed yet</b><small>Put something general in for now and text them for it in GHL. When they reply with it, the contact and booking are fixed for you.</small></span></label>
   <label><span class="forj" style="display:inline">Services</span><span class="forq">What they want quoted (prices optional)</span> <span class="tot" id="tot"></span></label><div id="svcs"></div><button class="lnk" id="addsvc">+ Add a service</button>
   <div class="two visit"><div><label>Day</label><input id="dtext" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off"><input id="date" type="hidden"><div id="calpop"></div><div class="dsub" id="dsub"></div></div><div class="forq"><label>Time</label><input id="qtime" type="time" step="900" value="09:00"></div><div class="forj"><label>Start</label><select id="time"><option value="07:30">7:30am</option><option value="12:30">12:30pm</option><option value="08:00">8:00am</option><option value="09:00">9:00am</option><option value="10:00">10:00am</option><option value="11:00">11:00am</option><option value="13:00">1:00pm</option><option value="14:00">2:00pm</option></select></div>
-  <div class="forq"><label>Length</label><select id="qmins"><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option></select></div>
+  <div class="forq" id="qsugg" style="grid-column:1/-1"></div><div class="forq"><label>Length</label><select id="qmins"><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option></select></div>
   <div class="forj"><label>Length</label><select id="mins"><option value="270">Half day</option><option value="510">Full day</option><option value="120">2 hours</option><option value="180">3 hours</option></select></div></div>
   <div class="forq"><label>Booking</label>
   <label class="opt"><input type="radio" name="qkind" value="quote" checked><span><b>In-person quote appointment</b><small>On the quoting calendar under your name, e.g. "Sandgate quote - Fraser": you go to it. GHL texts them the appointment confirmation, the guide, and a reminder the day before.</small></span></label>
@@ -330,6 +333,7 @@ function total() { const t = lines().reduce((a, l) => a + l.price, 0); $('#tot')
 $('#addsvc').onclick = () => svcRow('house');
 const quoteMode = () => $('#sheet').classList.contains('qv');
 function setKind(k) {
+  if (k === 'quote') setTimeout(drawQSugg, 0);
   $('#sheet').classList.toggle('qv', k === 'quote'); $('#sheet').classList.toggle('na', k === 'na');
   if (k === 'na') setTimeout(() => $('#naname').focus(), 30);
   document.querySelectorAll('.kind button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
@@ -452,6 +456,61 @@ function guess() {
   $('#sugg').querySelectorAll('button').forEach((b) => b.onclick = () => pick(list[+b.dataset.i].p, 'from GHL'));
 }
 function showWho(on) { $('#who').classList.toggle('hide', !on); }
+// ---------- Best times for a quote visit (Tim, 2026-12-11): slot it between your other quote visits that day, where
+// the extra drive is smallest. Drive minutes = 7.35 + 0.94 x straight-line km (same as Who to call). Visits are 30 min.
+const kmBetween = (a, b) => { const R = 6371, t = Math.PI / 180, dLa = (b.lat - a.lat) * t, dLo = (b.lng - a.lng) * t; const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * t) * Math.cos(b.lat * t) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+const drive = (a, b) => 7.35 + 0.94 * kmBetween(a, b);
+function placeOf(p) {
+  const nb = (page && page.nearby) || {};
+  const dg = (x) => String(x || '').replace(/\D/g, '').replace(/^61/, '0');
+  const hit = p.phone && (nb.people || []).find((x) => dg(x.phone) === dg(p.phone));
+  if (hit && hit.lat) return { lat: hit.lat, lng: hit.lng, how: 'their address' };
+  const sub = String(p.suburb || '').trim().toLowerCase();
+  const c = sub && (nb.suburbs || []).find((x) => String(x[0]).toLowerCase() === sub);
+  return c ? { lat: c[1], lng: c[2], how: 'the middle of ' + c[0] } : null;
+}
+function bestTimes(pt) {
+  const vs = ((page && page.myVisits) || []).filter((v) => v.lat != null && Date.parse(v.end) > Date.now());
+  const day = (ms) => new Date(ms + 10 * 3600000).toISOString().slice(0, 10);
+  const byDay = {};
+  for (const v of vs) (byDay[day(Date.parse(v.start))] = byDay[day(Date.parse(v.start))] || []).push(v);
+  const q = 15 * 60000, up = (ms) => Math.ceil(ms / q) * q, down = (ms) => Math.floor(ms / q) * q;
+  const out = [];
+  for (const [d, list] of Object.entries(byDay)) {
+    list.sort((a, b) => a.start.localeCompare(b.start));
+    const open = Math.max(Date.parse(d + 'T07:30:00+10:00'), up(Date.now() + 60 * 60000)), close = Date.parse(d + 'T18:00:00+10:00');
+    for (let i = 0; i <= list.length; i++) {
+      const prev = list[i - 1], next = list[i];
+      const after = prev ? Date.parse(prev.end) + drive(prev, pt) * 60000 : null;
+      const latest = next ? Date.parse(next.start) - (drive(pt, next) + 30) * 60000 : null;
+      let start;
+      if (prev && next) { start = up(after); if (start > latest) continue; }
+      else if (prev) { start = up(after); if (start > close) continue; }
+      else { start = down(latest); }
+      if (start < open) { if (next && open <= latest) start = open; else continue; }
+      const extra = prev && next ? drive(prev, pt) + drive(pt, next) - drive(prev, next) : drive(prev || next, pt);
+      out.push({ start, extra: Math.round(extra), prev, next });
+    }
+  }
+  return out.sort((a, b) => a.extra - b.extra || a.start - b.start).slice(0, 4);
+}
+const hm = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' }).replace(' ', '');
+const btLabel = (b) => new Date(b.start).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Australia/Brisbane' }) + ', ' + hm(b.start);
+const btWhy = (b) => (b.prev ? 'after ' + b.prev.suburb + ' (' + hm(Date.parse(b.prev.start)) + ')' : '') + (b.prev && b.next ? ', ' : '') + (b.next ? 'before ' + b.next.suburb + ' (' + hm(Date.parse(b.next.start)) + ')' : '') + ' · about ' + b.extra + ' min extra driving';
+function drawQSugg() {
+  const el = $('#qsugg'); if (!el) return;
+  const p = { phone: $('#phone').value, suburb: $('#suburb').value };
+  const pt = placeOf(p);
+  if (!pt) { el.innerHTML = $('#suburb').value ? '<div class="bth">Best times for you</div><small style="color:var(--muted)">Don\u2019t know where ' + esc($('#suburb').value) + ' is yet.</small>' : ''; return; }
+  const list = bestTimes(pt);
+  el.innerHTML = '<div class="bth">Best times for you</div>' + (list.length ? list.map((b, i) => '<button class="bt" data-i="' + i + '"><b>' + esc(btLabel(b)) + '</b><small>' + esc(btWhy(b)) + '</small></button>').join('')
+    : '<small style="color:var(--muted)">No quote visits of yours coming up near enough to fit around: any time works.</small>');
+  el.querySelectorAll('.bt').forEach((x) => x.onclick = () => { const b = list[+x.dataset.i]; const iso = new Date(b.start + 10 * 3600000).toISOString(); manualDate = true; manualTime = true; setDate(iso.slice(0, 10)); $('#qtime').value = iso.slice(11, 16); el.querySelectorAll('.bt').forEach((y) => y.style.borderColor = y === x ? 'var(--accent)' : 'transparent'); });
+}
+window.bestFor = (p) => { const pt = placeOf(p); return pt ? bestTimes(pt).slice(0, 2) : []; };
+window.btLine = (b) => btLabel(b) + ': ' + btWhy(b);
+['#suburb', '#phone'].forEach((k) => $(k).addEventListener('input', () => { clearTimeout(drawQSugg.t); drawQSugg.t = setTimeout(drawQSugg, 400); }));
+
 function pick(p, why) {
   person = p; $('#sugg').innerHTML = '';
   $('#name').value = p.name || ''; $('#phone').value = (p.phone || '').replace(/^\+61/, '0'); $('#email').value = p.email || ''; $('#street').value = p.street || ''; $('#suburb').value = p.suburb || '';
@@ -460,7 +519,7 @@ function pick(p, why) {
   $('#picked').innerHTML = '<b>✓ ' + esc(p.name) + '</b> <small>' + esc(why) + '</small><br>' + esc([p.street, p.suburb].filter(Boolean).join(', ') || 'No address in GHL') + '<br><small>' + esc([$('#phone').value, $('#email').value].filter(Boolean).join(' · ') || 'No phone or email') + '</small><br>'
     + (missing.length ? '<span style="color:#f97066">GHL has no ' + esc(missing.join(', ')) + ': fill it in below.</span><br>' : '')
     + '<button class="lnk" id="editwho">Edit details</button> · <button class="lnk" id="unlink">Not them</button>';
-  showWho(missing.length > 0);
+  showWho(missing.length > 0); drawQSugg();
   $('#editwho').onclick = () => showWho(true);
   $('#unlink').onclick = () => { notThem.add(p.id); person = null; $('#picked').classList.remove('on'); ['#name', '#phone', '#email', '#street', '#suburb'].forEach((k) => $(k).value = ''); showWho(true); };
 }
@@ -664,6 +723,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
       + (l.timing ? '<div class="clinfo">When: <b>' + esc(l.timing) + '</b></div>' : '')
       + (l.notes ? '<div class="clinfo">They wrote: ' + esc(l.notes) + '</div>' : '')
       + '<div class="clinfo">Came in ' + esc(new Date(l.at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' })) + (l.source ? ' from ' + esc(l.source) : '') + '</div>'
+      + (() => { const sub0 = String(l.address || '').split(',')[1] || ''; const bf = window.bestFor ? window.bestFor({ phone: l.phone, suburb: sub0.replace(/\bQLD\b|\d{4}/g, '').trim() }) : []; return bf.length ? '<div class="clinfo" style="margin-top:8px">Best time for you: <b>' + esc(window.btLine(bf[0])) + '</b></div>' : ''; })()
       + '<div class="clact" style="margin-top:12px"><button class="bk" data-book="quote">Book a quote visit</button><button data-na="1">Log a call</button><button data-book="job">Book a job</button></div>'
       + '<div class="clinfo" style="font-size:11.5px">These open the tool with them filled in. You still check and press Send.</div></div>' : '';
     return '<div class="cl' + (on ? ' on' : '') + '" data-key="nl:' + esc(l.id) + '"><button class="clh"><span class="clm"><b>' + esc(l.name) + '</b>' + (sub ? ' <span style="color:var(--muted)">· ' + esc(sub) + '</span>' : '')
