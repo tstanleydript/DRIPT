@@ -138,6 +138,15 @@ main{max-width:520px;padding:0 12px 120px}h1{font-size:18px}
 .st{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px}.st.ok{background:var(--gainbg);color:var(--gain)}.st.wait{background:#3a2a10;color:#f5a524}.st.bad{background:#3b1a18;color:#f97066}.st.pick{background:#23264a;color:#8b91ff}
 #reqs .pk{all:unset;cursor:pointer;display:inline-block;font-size:12.5px;padding:4px 9px;border-radius:8px;border:1px solid var(--accent);color:var(--accent);margin:5px 5px 0 0}
 .pop{margin:10px 0 0;padding:9px 11px;border-radius:11px;border:1px dashed var(--line);font-size:12px;color:var(--muted)}
+.nbt{display:flex;align-items:stretch;border-radius:18px;background:var(--gainbg);border:1.5px solid color-mix(in srgb,var(--gain) 35%,transparent);overflow:hidden;margin-top:6px}
+.nbt button{all:unset;cursor:pointer;box-sizing:border-box}
+.nbt .nb-e{width:44px;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:var(--gain)}
+.nbt .nb-e:hover:not([disabled]){background:color-mix(in srgb,var(--gain) 14%,transparent)}.nb-e[disabled]{opacity:.25;cursor:default}
+.nbt .nb-m{flex:1;text-align:center;padding:8px 2px;min-width:0}
+.nb-m small{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.nb-m b{display:block;font-size:15px;color:var(--gain)}.nb-m span{display:block;font-size:11px;line-height:1.35;color:var(--muted);margin-top:1px}
+.nb-m.used b::after{content:' ✓'}
+.nb-reset{all:unset;box-sizing:border-box;width:100%;text-align:center;display:block;margin:6px auto 0;font-size:12px;font-weight:600;color:var(--accent);cursor:pointer}
 #qsugg .bt{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;margin:6px 0 0;padding:8px 10px;border-radius:10px;background:var(--gainbg);border:1.5px solid transparent}
 #qsugg .bt:hover{border-color:var(--gain)}#qsugg .bt b{color:var(--gain)}#qsugg .bt small{display:block;color:var(--muted);font-size:11.5px}
 #qsugg .bth{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:10px 2px 0}
@@ -346,7 +355,10 @@ function syncQkind() {
 }
 document.querySelectorAll('input[name=qkind]').forEach((r) => r.addEventListener('change', syncQkind));
 document.querySelectorAll('.kind button').forEach((b) => b.onclick = () => setKind(b.dataset.k));
+let sheetY = 0;
+function closeSheet() { $('#sheet').classList.remove('on'); window.scrollTo(0, sheetY); } // back to the same spot on the call list
 function openSheet(k) {
+  if (!$('#sheet').classList.contains('on')) sheetY = window.scrollY;
   setKind(k);
   if (!document.querySelector('.svc')) svcRow();
   const one = [...document.querySelectorAll('.chip.sel')];
@@ -354,7 +366,7 @@ function openSheet(k) {
   $('#sheet').classList.add('on'); $('#sheet').scrollTop = 0; drawReqs(); if (k !== 'na') $('#crew').focus();
 }
 $('#openbook').onclick = () => openSheet('job'); $('#openquote').onclick = () => openSheet('quote'); $('#openna').onclick = () => openSheet('na');
-$('#cancel').onclick = () => $('#sheet').classList.remove('on'); $('#naclose').onclick = () => $('#sheet').classList.remove('on');
+$('#cancel').onclick = closeSheet; $('#naclose').onclick = closeSheet;
 
 // Day in Australian format, with a Monday-first calendar under the box.
 const brisToday = () => new Date(Date.now() + 10 * 3600000).toISOString().slice(0, 10);
@@ -476,10 +488,14 @@ function bestTimes(pt) {
   for (const v of vs) (byDay[day(Date.parse(v.start))] = byDay[day(Date.parse(v.start))] || []).push(v);
   const q = 15 * 60000, up = (ms) => Math.ceil(ms / q) * q, down = (ms) => Math.floor(ms / q) * q;
   const out = [];
-  for (const [d, list] of Object.entries(byDay)) {
-    list.sort((a, b) => a.start.localeCompare(b.start));
+  for (let n = 0; n < 15; n++) {
+    const d = day(Date.now() + n * 86400000);
+    if (new Date(d + 'T12:00:00+10:00').getUTCDay() === 0) continue; // no Sundays
     const open = Math.max(Date.parse(d + 'T07:30:00+10:00'), up(Date.now() + 60 * 60000)), close = Date.parse(d + 'T18:00:00+10:00');
-    for (let i = 0; i <= list.length; i++) {
+    const list = (byDay[d] || []).sort((a, b) => a.start.localeCompare(b.start));
+    const opts = [];
+    if (!list.length) { const st = Math.max(open, Date.parse(d + 'T09:00:00+10:00')); if (st <= close - 30 * 60000) opts.push({ start: st, extra: null }); }
+    for (let i = 0; list.length && i <= list.length; i++) {
       const prev = list[i - 1], next = list[i];
       const after = prev ? Date.parse(prev.end) + drive(prev, pt) * 60000 : null;
       const latest = next ? Date.parse(next.start) - (drive(pt, next) + 30) * 60000 : null;
@@ -489,27 +505,54 @@ function bestTimes(pt) {
       else { start = down(latest); }
       if (start < open) { if (next && open <= latest) start = open; else continue; }
       const extra = prev && next ? drive(prev, pt) + drive(pt, next) - drive(prev, next) : drive(prev || next, pt);
-      out.push({ start, extra: Math.round(extra), prev, next });
+      opts.push({ start, extra: Math.round(extra), prev, next });
     }
+    opts.sort((a, b) => a.start - b.start); // in time order, so the arrows step through the day
+    out.push(...opts);
   }
-  return out.sort((a, b) => a.extra - b.extra || a.start - b.start).slice(0, 4);
+  return out;
 }
 const hm = (ms) => new Date(ms).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' }).replace(' ', '');
 const btLabel = (b) => new Date(b.start).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Australia/Brisbane' }) + ', ' + hm(b.start);
-const btWhy = (b) => (b.prev ? 'after ' + b.prev.suburb + ' (' + hm(Date.parse(b.prev.start)) + ')' : '') + (b.prev && b.next ? ', ' : '') + (b.next ? 'before ' + b.next.suburb + ' (' + hm(Date.parse(b.next.start)) + ')' : '') + ' · about ' + b.extra + ' min extra driving';
+const btWhy = (b) => b.extra == null ? 'No other quote visits that day' : [b.prev ? 'after ' + b.prev.suburb + ' ' + hm(Date.parse(b.prev.start)) : '', b.next ? 'before ' + b.next.suburb + ' ' + hm(Date.parse(b.next.start)) : ''].filter(Boolean).join(', ') + ' · +' + b.extra + ' min drive';
+const nbLists = {}, nbIdx = {};
+// The best fit: least extra driving around your other visits (soonest wins a tie); with no visits at all, the soonest time.
+const nbBest = (list) => { let bi = 0, be = Infinity; list.forEach((b, i) => { if (b.extra != null && b.extra < be) { be = b.extra; bi = i; } }); return bi; };
+function nbBubble(key, list) {
+  nbLists[key] = list; const best = nbBest(list); const i = Math.min(nbIdx[key] ?? best, list.length - 1), b = list[i];
+  if (!b) return '';
+  return '<div class="nbt" data-nbkey="' + esc(key) + '"><button class="nb-e" data-nb="prev"' + (i ? '' : ' disabled') + ' aria-label="Earlier option">‹</button>'
+    + '<button class="nb-m" data-nb="use"><small>' + (i === best ? 'Next best time' : i < best ? 'Earlier' : 'Later') + '</small><b>' + esc(btLabel(b)) + '</b><span>' + esc(btWhy(b)) + '</span></button>'
+    + '<button class="nb-e" data-nb="next"' + (i < list.length - 1 ? '' : ' disabled') + ' aria-label="Later option">›</button></div>'
+    + (i !== best ? '<button class="nb-reset" data-nb="reset" data-nbfor="' + esc(key) + '">↺ Back to the next best time</button>' : '');
+}
+function nbUse(b) { const iso = new Date(b.start + 10 * 3600000).toISOString(); manualDate = true; manualTime = true; setDate(iso.slice(0, 10)); $('#qtime').value = iso.slice(11, 16); }
 function drawQSugg() {
   const el = $('#qsugg'); if (!el) return;
-  const p = { phone: $('#phone').value, suburb: $('#suburb').value };
-  const pt = placeOf(p);
-  if (!pt) { el.innerHTML = $('#suburb').value ? '<div class="bth">Best times for you</div><small style="color:var(--muted)">Don\u2019t know where ' + esc($('#suburb').value) + ' is yet.</small>' : ''; return; }
-  const list = bestTimes(pt);
-  el.innerHTML = '<div class="bth">Best times for you</div>' + (list.length ? list.map((b, i) => '<button class="bt" data-i="' + i + '"><b>' + esc(btLabel(b)) + '</b><small>' + esc(btWhy(b)) + '</small></button>').join('')
-    : '<small style="color:var(--muted)">No quote visits of yours coming up near enough to fit around: any time works.</small>');
-  el.querySelectorAll('.bt').forEach((x) => x.onclick = () => { const b = list[+x.dataset.i]; const iso = new Date(b.start + 10 * 3600000).toISOString(); manualDate = true; manualTime = true; setDate(iso.slice(0, 10)); $('#qtime').value = iso.slice(11, 16); el.querySelectorAll('.bt').forEach((y) => y.style.borderColor = y === x ? 'var(--accent)' : 'transparent'); });
+  const pt = placeOf({ phone: $('#phone').value, suburb: $('#suburb').value });
+  if (!pt) { el.innerHTML = $('#suburb').value ? '<small style="color:var(--muted)">Don\u2019t know where ' + esc($('#suburb').value) + ' is yet.</small>' : ''; return; }
+  el.innerHTML = '<div class="nbwrap">' + nbBubble('form', bestTimes(pt)) + '</div>';
 }
-window.bestFor = (p) => { const pt = placeOf(p); return pt ? bestTimes(pt).slice(0, 2) : []; };
-window.btLine = (b) => btLabel(b) + ': ' + btWhy(b);
-['#suburb', '#phone'].forEach((k) => $(k).addEventListener('input', () => { clearTimeout(drawQSugg.t); drawQSugg.t = setTimeout(drawQSugg, 400); }));
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-nb]'); if (!t) return;
+  ev.stopPropagation(); ev.preventDefault();
+  const wrap = t.closest('.nbwrap'); const key = t.dataset.nbfor || (t.closest('.nbt') || {}).dataset?.nbkey; const list = nbLists[key]; if (!list || !wrap) return;
+  const act = t.dataset.nb;
+  const cur = nbIdx[key] ?? nbBest(list);
+  if (act === 'prev') nbIdx[key] = Math.max(0, cur - 1);
+  else if (act === 'next') nbIdx[key] = Math.min(list.length - 1, cur + 1);
+  else if (act === 'reset') nbIdx[key] = nbBest(list);
+  else if (act === 'use') {
+    const b = list[cur];
+    if (key === 'form') { nbUse(b); wrap.querySelector('.nb-m').classList.add('used'); return; }
+    const card = t.closest('.cl'); const btn = card && card.querySelector('[data-book="quote"]');
+    if (btn) { btn.click(); setTimeout(() => nbUse(b), 0); }
+    return;
+  }
+  wrap.innerHTML = nbBubble(key, list);
+}, true);
+window.nbFor = (key, p) => { const pt = placeOf(p); return pt ? '<div class="nbwrap" style="margin-top:10px">' + nbBubble(key, bestTimes(pt)) + '</div>' : ''; };
+['#suburb', '#phone'].forEach((k) => $(k).addEventListener('input', () => { delete nbIdx.form; clearTimeout(drawQSugg.t); drawQSugg.t = setTimeout(drawQSugg, 400); }));
 
 function pick(p, why) {
   person = p; $('#sugg').innerHTML = '';
@@ -535,6 +578,8 @@ async function sendReq(req) {
   const out = await res.json();
   if (!out.ok) throw new Error(out.error || 'Not sent');
   save(K.sent, [{ id, at: edit.at, kind: req.kind, client: req.name }].concat(sentList()).slice(0, 40));
+  // Off New leads on this screen straight away; the office does the rest.
+  if (page && page.newLeads) { const dg = (x) => String(x || '').replace(/\D/g, '').replace(/^61/, '0'); const before = page.newLeads.length; page.newLeads = page.newLeads.filter((l) => !((req.ghlId && l.ghlId === req.ghlId) || (req.phone && dg(req.phone).length >= 8 && dg(l.phone) === dg(req.phone)) || (req.name && String(req.name).includes(' ') && l.name.toLowerCase() === String(req.name).toLowerCase()))); if (page.newLeads.length !== before && window.clRedraw) window.clRedraw(); }
   drawReqs();
 }
 function resetForm() {
@@ -579,9 +624,16 @@ function naSelect(p) {
 }
 async function naSend(kind) {
   if (!naChosen) { toast('Pick them from the list first'); return; }
-  const name = naChosen.name, ghlId = naChosen.id;
-  try { await sendReq({ kind, name, ghlId }); toast('Sent'); $('#naname').value = ''; naChosen = null; $('#nasugg').innerHTML = ''; $('#nachosen').textContent = ''; naButtons(); }
-  catch (e) { toast(e.message); }
+  const name = naChosen.name, ghlId = naChosen.id, phone = naChosen.phone || "";
+  // Close straight away and send in the background (Tim, 2026-12-11: it took ages and didn't go back to the list).
+  naReset(); closeSheet(); toast((kind === 'dnc' ? 'Do not call: ' : 'No answer: ') + name + ' ✓');
+  if (window.clMarked) window.clMarked({ kind, ghlId, phone });
+  sendQuiet({ kind, name, ghlId });
+}
+function naReset() { $('#naname').value = ''; $('#lgnote').value = ''; naChosen = null; $('#nasugg').innerHTML = ''; $('#nachosen').textContent = ''; naButtons(); }
+async function sendQuiet(req, tries = 0) {
+  try { await sendReq(req); }
+  catch (e) { if (tries < 4) setTimeout(() => sendQuiet(req, tries + 1), 5000 * (tries + 1)); else toast('Not sent for ' + req.name + ': ' + e.message + '. Log it again.'); }
 }
 $('#naname').addEventListener('input', () => {
   naChosen = null; $('#nachosen').textContent = ''; naButtons();
@@ -597,8 +649,9 @@ $('#lgsend').onclick = async () => {
   const notes = $('#lgnote').value.trim(); if (!notes) { toast('Write what happened first'); return; }
   const p = naChosen;
   const context = ['Name: ' + p.name, p.phone && 'Phone: ' + p.phone, p.email && 'Email: ' + p.email, (p.street || p.suburb) && 'Address: ' + [p.street, p.suburb].filter(Boolean).join(', ')].filter(Boolean).join('\n');
-  try { await sendReq({ kind: 'log', name: p.name, notes, context, ghlId: p.id }); toast('Sent'); $('#lgnote').value = ''; $('#naname').value = ''; naChosen = null; $('#nachosen').textContent = ''; naButtons(); }
-  catch (e) { toast(e.message); }
+  naReset(); closeSheet(); toast('Logged for ' + p.name + ' ✓');
+  if (window.clMarked) window.clMarked({ kind: 'log', ghlId: p.id, phone: p.phone });
+  sendQuiet({ kind: 'log', name: p.name, notes, context, ghlId: p.id });
 };
 $('#nadnc').onclick = () => naSend('dnc');
 naButtons();
@@ -723,7 +776,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
       + (l.timing ? '<div class="clinfo">When: <b>' + esc(l.timing) + '</b></div>' : '')
       + (l.notes ? '<div class="clinfo">They wrote: ' + esc(l.notes) + '</div>' : '')
       + '<div class="clinfo">Came in ' + esc(new Date(l.at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' })) + (l.source ? ' from ' + esc(l.source) : '') + '</div>'
-      + (() => { const sub0 = String(l.address || '').split(',')[1] || ''; const bf = window.bestFor ? window.bestFor({ phone: l.phone, suburb: sub0.replace(/\bQLD\b|\d{4}/g, '').trim() }) : []; return bf.length ? '<div class="clinfo" style="margin-top:8px">Best time for you: <b>' + esc(window.btLine(bf[0])) + '</b></div>' : ''; })()
+      + (window.nbFor ? window.nbFor('nl:' + l.id, { phone: l.phone, suburb: (String(l.address || '').split(',')[1] || '').replace(/\bQLD\b|\d{4}/g, '').trim() }) : '')
       + '<div class="clact" style="margin-top:12px"><button class="bk" data-book="quote">Book a quote visit</button><button data-na="1">Log a call</button><button data-book="job">Book a job</button></div>'
       + '<div class="clinfo" style="font-size:11.5px">These open the tool with them filled in. You still check and press Send.</div></div>' : '';
     return '<div class="cl' + (on ? ' on' : '') + '" data-key="nl:' + esc(l.id) + '"><button class="clh"><span class="clm"><b>' + esc(l.name) + '</b>' + (sub ? ' <span style="color:var(--muted)">· ' + esc(sub) + '</span>' : '')
@@ -877,6 +930,15 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
     if (!calls) return;
     data = calls;
     for (const e of (pending || []).concat(outbox)) applyLocal(e);
+    save(CK.data, data); draw();
+  };
+  window.clRedraw = () => draw();
+  // Logged in the tool: show it under Called today on this screen straight away (the office updates the list properly).
+  window.clMarked = (req) => {
+    const dg = (x) => String(x || '').replace(/\D/g, '').replace(/^61/, '0');
+    const l = leads().find((x) => (req.ghlId && (x.ghlId === req.ghlId || x.key === req.ghlId)) || (req.phone && dg(req.phone).length >= 8 && dg(x.phone) === dg(req.phone)));
+    if (!l) return;
+    l.log = [{ at: new Date().toISOString(), outcome: req.kind === 'noanswer' ? 'no-answer' : req.kind === 'dnc' ? 'dnc' : 'note', by: 'you' }].concat(l.log || []);
     save(CK.data, data); draw();
   };
   window.clPopped = () => { save(CK.open, true); save(CK.only, true); draw(); };
