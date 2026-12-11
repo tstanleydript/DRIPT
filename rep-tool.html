@@ -575,9 +575,10 @@ setTimeout(ping, 20000); setInterval(ping, 5 * 60 * 1000);
 setInterval(() => { if (document.visibilityState === 'visible' && !document.querySelector('.chip.sel') && !$('#sheet').classList.contains('on')) refresh(true); }, 10 * 60 * 1000);
 </script>
 <section id="cl" hidden>
-  <button id="clbar"><span class="clt">📞 <span id="clowner">Tom</span>’s call list</span><span id="clcount"></span><span class="clchev">▾</span></button>
+  <button id="clbar"><span class="clt">📞 Call list</span><span id="clcount"></span><span class="clchev">▾</span></button>
   <div id="clbody">
     <div class="cltop"><input id="clq" placeholder="Search name, phone or suburb" autocomplete="off"><button id="clonly" title="Hide the free times so this window is just the call list">Call list only</button></div>
+    <div class="clview"><button data-view="new">🔥 New leads <b id="nlcount"></b></button><button data-view="tom"><span id="clowner">Tom</span>’s list</button></div>
     <div class="cltabs"></div>
     <div id="cllist"></div>
   </div>
@@ -597,6 +598,11 @@ body.clonly #cl{padding-top:16px}
 #clonly{all:unset;cursor:pointer;font-size:12px;font-weight:600;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
 body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accent)}
 .cltabs{display:flex;gap:4px;margin:10px 0}
+.clview{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 0}
+.clview button{all:unset;cursor:pointer;text-align:center;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:13.5px}
+.clview button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+.clview b{color:#d92d20;margin-left:4px}
+.age{font-weight:700;color:#d92d20}.age.old{color:var(--muted);font-weight:600}
 .cltabs button{all:unset;cursor:pointer;font-size:12px;font-weight:600;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card)}
 .cltabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .cltabs b{margin-left:4px;opacity:.75}
@@ -642,6 +648,27 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
   const cash = (n) => n ? '$' + Math.round(n).toLocaleString('en-AU') : '';
   let data = load(CK.data, null), outbox = load(CK.out, []), openKey = null, pick = {};
   let tab = load(CK.tab, 'list');
+  let view = load('dript_rep_cl_view', 'new');
+  const newL = () => (page && page.newLeads) || [];
+  const sinceTxt = (iso) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)); return m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm ago' : Math.floor(m / 1440) + (m < 2880 ? ' day ago' : ' days ago'); };
+  const STAGE = { 'New Lead': 'New, not called yet', '': 'New, not called yet', "Didn't Answer - Day 1, First Call": 'Called once, no answer', "Didn't Answer - Day 1, Second Call": 'Called twice, no answer', "Didn't Answer - Day 2": 'No answer, day 2' };
+  function nlRow(l) {
+    const on = openKey === 'nl:' + l.id;
+    const mins = (Date.now() - Date.parse(l.at)) / 60000;
+    const phone = String(l.phone || '').replace(/^\+61/, '0');
+    const sub = String(l.address || '').split(',').slice(1).join(',').replace(/\bQLD\b|\d{4}/g, '').trim() || String(l.address || '').split(',')[0];
+    const x = on ? '<div class="clx">'
+      + (phone ? '<div class="clact"><a class="call" href="tel:' + esc(phone) + '">Call ' + esc(phone) + '</a><a href="sms:' + esc(phone) + '">Text</a>' + (l.email ? '<a href="mailto:' + esc(l.email) + '">Email</a>' : '') + '</div>' : '')
+      + '<div class="clinfo"><b>' + esc(l.address || 'No address given') + '</b></div>'
+      + (l.wants ? '<div class="clinfo">Wants: <b>' + esc(l.wants) + '</b></div>' : '')
+      + (l.timing ? '<div class="clinfo">When: <b>' + esc(l.timing) + '</b></div>' : '')
+      + (l.notes ? '<div class="clinfo">They wrote: ' + esc(l.notes) + '</div>' : '')
+      + '<div class="clinfo">Came in ' + esc(new Date(l.at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' })) + (l.source ? ' from ' + esc(l.source) : '') + '</div>'
+      + '<div class="clact" style="margin-top:12px"><button class="bk" data-book="quote">Book a quote visit</button><button data-na="1">Log a call</button><button data-book="job">Book a job</button></div>'
+      + '<div class="clinfo" style="font-size:11.5px">These open the tool with them filled in. You still check and press Send.</div></div>' : '';
+    return '<div class="cl' + (on ? ' on' : '') + '" data-key="nl:' + esc(l.id) + '"><button class="clh"><span class="clm"><b>' + esc(l.name) + '</b>' + (sub ? ' <span style="color:var(--muted)">· ' + esc(sub) + '</span>' : '')
+      + '<div class="s"><span class="age' + (mins > 180 ? ' old' : '') + '">' + esc(sinceTxt(l.at)) + '</span> · ' + esc(STAGE[l.stage] || l.stage) + '</div>' + (l.wants ? '<div class="s">' + esc(l.wants) + '</div>' : '') + '</span></button>' + x + '</div>';
+  }
   const leads = () => ((data && data.leads) || []).filter((l) => !String(l.key).startsWith('__') && l.list !== 'email');
   const temp = (l) => l.temp || l.autoTemp || '';
   const touched = (l) => (l.log || []).some((e) => e.outcome !== 'agent' && bris(e.at) === tk());
@@ -727,11 +754,21 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
 
   function draw() {
     const sec = $('#cl');
-    if (POPPED || !data || !leads().length || !load(K.code, '')) { sec.hidden = true; document.body.classList.remove('hascl'); return; }
+    if (POPPED || ((!data || !leads().length) && !newL().length) || !load(K.code, '')) { sec.hidden = true; document.body.classList.remove('hascl'); return; }
     sec.hidden = false; document.body.classList.add('hascl');
     sec.classList.toggle('open', !!load(CK.open, false));
     document.body.classList.toggle('clonly', !!load(CK.only, false) && !!load(CK.open, false));
-    $('#clowner').textContent = data.owner || 'Tom';
+    $('#clowner').textContent = (data && data.owner) || 'Tom';
+    document.querySelectorAll('.clview button').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
+    $('#nlcount').textContent = newL().length || '';
+    if (view === 'new') {
+      const q0 = $('#clq').value.trim().toLowerCase();
+      $('#clcount').textContent = newL().length + ' new';
+      $('.cltabs').innerHTML = '';
+      const rows0 = newL().filter((l) => !q0 || (l.name + ' ' + l.address + ' ' + l.phone).toLowerCase().includes(q0));
+      $('#cllist').innerHTML = rows0.map(nlRow).join('') || '<div class="clempty">No new leads waiting right now.</div>';
+      return;
+    }
     const L = leads(), q = $('#clq').value.trim().toLowerCase();
     const counts = Object.fromEntries(TABS.map(([k, , f]) => [k, L.filter(f).length]));
     $('#clcount').textContent = counts.list + ' to call' + (outbox.length ? ' · ' + outbox.length + ' sending' : '');
@@ -749,9 +786,20 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
   $('#clq').addEventListener('input', () => draw());
   $('#cl').addEventListener('click', (ev) => {
     const t = ev.target.closest('button,a'); if (!t) return;
+    if (t.dataset.view) { view = t.dataset.view; save('dript_rep_cl_view', view); openKey = null; draw(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; save(CK.tab, tab); $('#clq').value = ''; openKey = null; draw(); return; }
     const card = t.closest('.cl'); if (!card) return;
-    const key = card.dataset.key, l = leads().find((x) => x.key === key);
+    const key = card.dataset.key;
+    if (key.startsWith('nl:')) {
+      const n = newL().find((x) => 'nl:' + x.id === key); if (!n) return;
+      if (t.classList.contains('clh')) { openKey = openKey === key ? null : key; draw(); return; }
+      const a0 = String(n.address || '').split(',');
+      const them0 = { id: n.ghlId || null, name: n.name, phone: n.phone || '', email: n.email || '', street: (a0[0] || '').trim(), suburb: (a0[1] || '').replace(/\bQLD\b|\d{4}/g, '').trim() };
+      if (t.dataset.book) { openSheet(t.dataset.book); window.pick(them0, 'new lead'); if (n.wants) { const c = $('#crew'); if (c && !c.value) c.value = 'Wants: ' + n.wants + (n.notes ? '. ' + n.notes : ''); } return; }
+      if (t.dataset.na) { openSheet('na'); naSelect(them0); return; }
+      return;
+    }
+    const l = leads().find((x) => x.key === key);
     if (t.classList.contains('clh')) { openKey = openKey === key ? null : key; draw(); return; }
     const a = String(l.address || '').split(',');
     const them = { id: l.ghlId || l.key, name: l.name, phone: l.phone || '', email: l.email || '', street: (a[0] || '').trim(), suburb: suburb(l) };
@@ -770,6 +818,8 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
   if (POPPED) document.body.classList.add('popped');
   if (new URLSearchParams(location.search).has('calls')) save(CK.open, true); // from rep.html's Call list button
   draw(); flush();
+  setInterval(() => { if (view === 'new' && load(CK.open, false) && !openKey) draw(); }, 60000);
+  setInterval(() => { if (view === 'new' && load(CK.open, false) && document.visibilityState === 'visible' && !$('#sheet').classList.contains('on')) refresh(true); }, 2 * 60000);
 })();
 </script>
 
