@@ -129,14 +129,14 @@ function render() {
   const name = (page.rep && page.rep.name) || 'You';
   app.innerHTML = `
     <header><div class="brand">DRIP<span>T</span></div><div class="who">${esc(name)} · <a href="#" id="out" style="color:var(--muted)">sign out</a></div></header>
-    <nav><button data-tab="stats" class="${view.tab === 'stats' ? 'on' : ''}">My stats</button><button data-tab="leads" class="${view.tab === 'leads' ? 'on' : ''}">My leads <b>${(page.myLeads || []).length}</b></button><button data-tab="book" class="${view.tab === 'book' ? 'on' : ''}">Book</button><a href="./nearby.html">Who to call</a>
+    <nav><button data-tab="stats" class="${view.tab === 'stats' ? 'on' : ''}">My stats</button><button data-tab="leads" class="${view.tab === 'leads' ? 'on' : ''}">My leads <b>${(page.myLeads || []).length}</b></button>${page.myQuotes && page.myQuotes.length ? `<button data-tab="quotes" class="${view.tab === 'quotes' ? 'on' : ''}">My quotes <b>${page.myQuotes.length}</b></button>` : ''}<button data-tab="book" class="${view.tab === 'book' ? 'on' : ''}">Book</button><a href="./nearby.html">Who to call</a>
       <button id="reload" aria-label="Refresh">↻</button>${page.callList === false ? '' : '<a class="calls" href="./rep-tool.html?calls=1">Call list ›</a>'}</nav>
     <div id="body"></div>
     <p class="meta">Updated ${esc(fmtDT(page.generatedAt))}. The office computer refreshes this through the day.</p>`;
-  app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { view.tab = b.dataset.tab; save(K.tab, view.tab); render(); }));
+  app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { view.tab = b.dataset.tab; view.qd = null; save(K.tab, view.tab); render(); }));
   document.getElementById('reload').addEventListener('click', () => refresh(false));
   document.getElementById('out').addEventListener('click', e => { e.preventDefault(); ['dript_rep_code', 'dript_rep_page', 'dript_rep_calls', 'dript_rep_outbox', 'dript_rep_widget_sent'].forEach(k => localStorage.removeItem(k)); page = null; render(); });
-  if (view.tab === 'leads') renderLeads(); else if (view.tab === 'book') renderBook(); else renderStats();
+  if (view.tab === 'leads') renderLeads(); else if (view.tab === 'quotes') renderQuotes(); else if (view.tab === 'book') renderBook(); else renderStats();
 }
 
 // The review site's own Stats page for this rep, one copy per day; its day and month links come back here.
@@ -195,6 +195,67 @@ function renderLeads() {
   document.getElementById('q').addEventListener('input', e => { view.q = e.target.value; draw(); });
   document.getElementById('st').addEventListener('change', e => { view.st = e.target.value; draw(); });
   draw();
+}
+
+// ---- My quotes: every quote of theirs in the tool, where it's at and when it was last opened (rep-accepts.ts repQuotes) ----
+const TONE = { good: 'green', warm: 'amber', wait: 'blue', bad: 'red' };
+const QF = [['', 'Every quote'], ['open', 'Waiting on the client'], ['opened', 'Opened, not accepted'], ['unopened', 'Not opened yet'], ['won', 'Accepted / booked'], ['lost', 'Declined / expired']];
+const qKey = q => q.tone === 'good' ? 'won' : q.tone === 'bad' ? 'lost' : q.tone === 'warm' ? 'opened' : q.sent ? 'unopened' : 'draft';
+function when(iso) {
+  if (!iso) return '';
+  const d = new Date(iso), days = Math.floor((Date.now() - d) / 864e5);
+  const t = d.toLocaleString('en-AU', { timeZone: 'Australia/Brisbane', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  return t + (days <= 0 ? ' (today)' : days === 1 ? ' (yesterday)' : ` (${days} days ago)`);
+}
+function renderQuotes() {
+  const body = document.getElementById('body');
+  const all = page.myQuotes || [];
+  if (view.qd) return renderQuote(all.find(q => q.number === view.qd));
+  const n = k => all.filter(q => k === 'open' ? ['opened', 'unopened'].includes(qKey(q)) : qKey(q) === k);
+  const sum = k => n(k).reduce((t, q) => t + (q.total || 0), 0);
+  body.innerHTML = `
+    <div class="counts">
+      <div class="k"><b>${n('opened').length}</b><span>opened · ${money(sum('opened'))}</span></div>
+      <div class="k"><b>${n('unopened').length}</b><span>not opened yet · ${money(sum('unopened'))}</span></div>
+      <div class="k"><b>${n('won').length}</b><span>accepted · ${money(sum('won'))}</span></div>
+      <div class="k"><b>${n('lost').length}</b><span>declined / expired</span></div>
+    </div>
+    <div class="bar"><input id="qq" type="search" placeholder="Search name or address" value="${esc(view.qq || '')}">
+      <select id="qs">${QF.map(([v, l]) => `<option value="${v}" ${(view.qs || '') === v ? 'selected' : ''}>${l}${v ? ' (' + n(v).length + ')' : ''}</option>`).join('')}</select></div>
+    <div class="rows" id="qrows"></div><p class="hint">Tap a quote to see everything about it. "Last opened" updates about every hour.</p>`;
+  const draw = () => {
+    const s = (view.qq || '').toLowerCase(), k = view.qs || '';
+    const list = all.filter(q => (!k || (k === 'open' ? ['opened', 'unopened'].includes(qKey(q)) : qKey(q) === k)) && (!s || (q.client + ' ' + q.address + ' ' + q.number).toLowerCase().includes(s)));
+    document.getElementById('qrows').innerHTML = list.length ? list.map(q => `<div class="row" data-q="${esc(q.number)}" style="cursor:pointer">
+      <div class="d">${esc(q.sent ? fmt(q.sent.slice(0, 10)) : 'Draft')}</div>
+      <div><div class="n">${esc(q.client || '—')}</div><div class="a">${esc(q.address)}</div><span class="tag ${TONE[q.tone] || ''}">${esc(q.stage)}</span>${q.lastOpen && q.tone === 'warm' ? `<span class="d"> · last opened ${esc(when(q.lastOpen))}</span>` : ''}</div>
+      <div class="r"><div class="p">${money(q.total)}</div><div class="d">${esc(q.number)} ›</div></div></div>`).join('') : '<div class="empty">No quotes here</div>';
+    document.querySelectorAll('[data-q]').forEach(r => r.addEventListener('click', () => { view.qd = r.dataset.q; renderQuotes(); window.scrollTo(0, 0); }));
+  };
+  document.getElementById('qq').addEventListener('input', e => { view.qq = e.target.value; draw(); });
+  document.getElementById('qs').addEventListener('change', e => { view.qs = e.target.value; draw(); });
+  draw();
+}
+function renderQuote(q) {
+  const body = document.getElementById('body');
+  if (!q) { view.qd = null; return renderQuotes(); }
+  const line = (k, v) => v ? `<div class="row" style="grid-template-columns:150px minmax(0,1fr)"><div class="d">${k}</div><div>${v}</div></div>` : '';
+  const mins = q.seconds >= 60 ? Math.round(q.seconds / 60) + ' min' : q.seconds ? q.seconds + ' sec' : '';
+  body.innerHTML = `<p><a href="#" id="qback" style="color:var(--brand)">‹ All my quotes</a></p>
+    <div class="card"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+      <div><div style="font-size:19px;font-weight:700">${esc(q.client || '—')}</div><div class="a" style="color:var(--muted)">${esc(q.address)}</div>
+      <span class="tag ${TONE[q.tone] || ''}" style="margin-top:8px">${esc(q.stage)}</span></div>
+      <div style="text-align:right"><div style="font-size:22px;font-weight:700">${money(q.total)}</div><div class="d" style="color:var(--muted)">${esc(q.number)}</div></div></div></div>
+    <div class="rows">
+      ${line('Sent', esc(q.sent ? when(q.sent) : 'Not sent yet'))}
+      ${line('First opened', esc(when(q.firstOpen)) || (q.sent ? 'Not opened yet' : ''))}
+      ${q.views > 1 || (q.lastOpen && q.lastOpen !== q.firstOpen) ? line('Last opened', esc(when(q.lastOpen))) : ''}
+      ${line('Times opened', q.views ? String(q.views) : '')}
+      ${line('Time spent reading', esc(mins))}
+      ${line(q.tone === 'good' ? 'Accepted' : '', esc(when(q.accepted)))}
+    </div>
+    ${q.items && q.items.length ? `<h3 style="font-size:15px;margin:18px 0 8px">What's on it</h3><div class="rows">${q.items.map(i => `<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div>${esc(i.name)}</div><div class="p">${money(i.amount)}</div></div>`).join('')}</div>` : ''}`;
+  document.getElementById('qback').addEventListener('click', e => { e.preventDefault(); view.qd = null; renderQuotes(); });
 }
 
 // ---- Book: free times, and requests the office computer books (rep-widget.ts in the agent) ----
