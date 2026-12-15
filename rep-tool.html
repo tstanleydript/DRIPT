@@ -509,7 +509,7 @@ function bestTimes(pt) {
   const out = [];
   for (let n = 0; n < 15; n++) {
     const d = day(Date.now() + n * 86400000);
-    if (new Date(d + 'T12:00:00+10:00').getUTCDay() === 0) continue; // no Sundays
+    if (new Date(d + 'T12:00:00+10:00').getUTCDay() === 0 && !(byDay[d] || []).length) continue; // Sundays only when they already have a visit that day
     const open = Math.max(Date.parse(d + 'T07:30:00+10:00'), up(Date.now() + 60 * 60000)), close = Date.parse(d + 'T18:00:00+10:00');
     const list = (byDay[d] || []).sort((a, b) => a.start.localeCompare(b.start));
     const opts = [];
@@ -1007,6 +1007,8 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
   if (POPPED) document.body.classList.add('popped');
   if (new URLSearchParams(location.search).has('calls')) save(CK.open, true); // from rep.html's Call list button
   draw(); flush();
+  // From rep.html's Call list button: jump straight to the list (it sits under the free times; Tim, 2026-12-15 couldn't find it).
+  if (new URLSearchParams(location.search).has('calls')) setTimeout(() => { const s = $('#cl'); if (s && !s.hidden) s.scrollIntoView({ block: 'start' }); }, 400);
   setInterval(() => { if (view === 'new' && load(CK.open, false) && !openKey) draw(); }, 60000);
   setInterval(() => { if (view === 'new' && load(CK.open, false) && document.visibilityState === 'visible' && !$('#sheet').classList.contains('on')) refresh(true); }, 2 * 60000);
 })();
