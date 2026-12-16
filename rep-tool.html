@@ -51,6 +51,11 @@ body.half .chip.day{display:none}body.whole .chip.am,body.whole .chip.pm{display
 #bar{bottom:52px!important;z-index:7}
 #sheet{position:fixed;inset:0;z-index:12;background:var(--bg);overflow:auto;display:none;padding:0 14px 30px}
 #sheet.on{display:block}
+#sheet.na.on,body.native #sheet.na.on{inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 24px));max-height:min(80vh,640px);border:1px solid var(--line);border-radius:16px;background:var(--bg);box-shadow:0 18px 50px rgba(0,0,0,.45);padding:4px 16px 16px;z-index:13;animation:napop .16s ease-out}
+#sheet.na .kind{display:none}
+#nabg{position:fixed;inset:0;z-index:12;background:rgba(0,0,0,.45);display:none;animation:nafade .16s ease-out}#nabg.on{display:block}
+@keyframes napop{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%)}}
+@keyframes nafade{from{opacity:0}to{opacity:1}}
 body.native #sheet{top:30px;background:color-mix(in srgb,var(--bg) 96%,transparent)}
 #sheet h3{margin:14px 0 2px;font-size:17px}#sheet .hint{color:var(--muted);font-size:12px;margin-bottom:8px}
 #sheet label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 0 4px}
@@ -78,7 +83,7 @@ body.native #sheet{top:30px;background:color-mix(in srgb,var(--bg) 96%,transpare
 #picked.on{display:block}#picked small{color:var(--muted)}#who.hide{display:none}
 #sugg{margin-top:4px}#sugg .h{font-size:11.5px;color:var(--muted);padding:2px 2px 4px}#sugg button{all:unset;display:block;cursor:pointer;padding:6px 9px;border-radius:8px;font-size:13px}#sugg button:hover{background:var(--card)}#sugg small{color:var(--muted)}
 .dsub{font-size:11.5px;color:var(--muted);margin-top:3px;min-height:14px}
-#sheet.online .visit{display:none!important}
+#sheet.online #goerw,#sheet.online .visit{display:none!important}
 #napanel{display:none}#sheet.na>*:not(.kind):not(#napanel){display:none!important}#sheet.na #napanel{display:block}
 .narow{display:flex;gap:6px;margin-top:10px}.narow input{flex:1}.narow button{all:unset;cursor:pointer;font-weight:700;font-size:13px;padding:7px 16px;border-radius:9px;background:var(--accent);color:#fff}
 #napick button{all:unset;display:block;cursor:pointer;padding:6px 9px;border-radius:8px;font-size:13px}#napick button:hover{background:var(--card)}#napick small,#nalog small{color:var(--muted)}#napick .h{font-size:11.5px;color:var(--muted);padding:6px 2px 2px}
@@ -164,12 +169,51 @@ main{max-width:520px;padding:0 12px 120px}h1{font-size:18px}
 #reqs summary{cursor:pointer;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:0 2px 6px;list-style:none}
 #sheet{top:34px}::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:#2a303a;border-radius:3px}::-webkit-scrollbar-track{background:transparent}
 
+/* The call page (2026-12-16): call list up front, Calendar and Stats as pop-ups. */
+main{padding:16px 18px 6px}
+.cbar{display:flex;gap:8px;align-items:center;margin:8px 0 4px}
+.cbar h1{flex:1;font-size:20px}
+.cbar button{all:unset;cursor:pointer;font-size:13px;font-weight:700;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.cbar button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.paused{margin:14px 0;padding:14px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--muted);font-size:13.5px}
+#clbar,#clonly{display:none!important}#clbody{display:block!important;margin-top:4px}
+#pbg{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:none}#pbg.on{display:block}
+.panel{position:fixed;z-index:21;top:50%;left:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 20px));max-height:min(88vh,860px);overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.45);padding:12px 14px 14px;display:none}
+.panel.on{display:block;animation:napop .16s ease-out}
+.ph{display:flex;align-items:center;justify-content:space-between;font-size:16px;margin-bottom:8px}
+.px{all:unset;cursor:pointer;font-size:16px;padding:4px 8px;color:var(--muted)}
+.pseg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+.pseg button{all:unset;cursor:pointer;text-align:center;padding:8px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:13px}
+.pseg button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+.pseg.sm button{font-size:12px;padding:6px}
+.phint{font-size:12px;color:var(--muted);margin:6px 2px}
+.plow{margin:8px 0;padding:10px 12px;border-radius:10px;background:#fef3e2;color:#b54708;font-size:13px;font-weight:600}
+.key{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.cd{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.cd.off{display:flex;justify-content:space-between;opacity:.5;font-size:13px}.cd.off span{color:var(--muted)}
+.cdh{display:flex;justify-content:space-between;font-size:13.5px}.cdh span{color:var(--muted);font-size:12px}.cdh span.g{color:var(--gain);font-weight:700}
+.cis{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.ci{font-size:12px;padding:3px 9px;border-radius:999px;display:inline-flex;align-items:center;gap:2px}
+.ci.blk{background:#fdecea;color:#b42318}.ci.me{background:#eef0ff;color:#444ce7}.ci.tim{background:#f4ebff;color:#6941c6}.ci.fr{background:var(--gainbg);color:var(--gain)}.ci.none{color:var(--muted);padding-left:0}
+.ci button{all:unset;cursor:pointer;font-size:15px;padding:0 3px}
+.cadd summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--accent);margin-top:6px;list-style:none}
+.cadd div{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:6px;font-size:12px;color:var(--muted)}
+.cadd select,.cadd button{font:inherit;font-size:12px;padding:5px 7px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.cadd button{cursor:pointer;background:var(--card)}.cadd button[data-add]{background:var(--accent);border-color:var(--accent);color:#fff}
+.psave{position:sticky;bottom:-14px;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:10px -14px -14px;padding:10px 14px;background:var(--card);border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.psave span{flex:1}.psave button{all:unset;cursor:pointer;font-weight:700;padding:8px 16px;border-radius:10px;background:var(--accent);color:#fff}.psave button.ghost{background:none;color:var(--accent);border:1px solid var(--line);font-weight:600}.psave button:disabled{opacity:.45;cursor:default}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.tile b{display:block;font-size:20px}.tile span{font-size:12px;color:var(--muted)}
+.tt{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px;background:var(--card);border-radius:12px;overflow:hidden}
+.tt th,.tt td{padding:7px 8px;text-align:right;border-top:1px solid var(--line)}.tt th:first-child,.tt td:first-child{text-align:left;font-weight:700}
+.tt th{font-size:11px;color:var(--muted);font-weight:700}.tt tr.me td{background:color-mix(in srgb,var(--accent) 10%,var(--card))}.tt tfoot td{font-weight:700}
 </style>
 </head>
 <body class="half widget">
 <main id="app"></main>
 <div id="bar"><textarea id="msg" spellcheck="false"></textarea><div class="row"><button id="clear">Clear</button><button id="copy">Copy</button></div></div>
 <div id="foot" style="display:none"><button id="openbook">＋ Book a job</button><button id="openquote" class="alt">＋ Quote</button><button id="openna" class="alt">Log a call</button></div>
+<div id="nabg"></div>
 <div id="sheet">
   <div class="kind"><button data-k="job" class="on">Book a job</button><button data-k="quote">Quote</button><button data-k="na">Log a call</button></div>
   <div id="napanel">
@@ -195,6 +239,9 @@ main{max-width:520px;padding:0 12px 120px}h1{font-size:18px}
   <div class="forj"><label>Length</label><select id="mins"><option value="270">Half day</option><option value="510">Full day</option><option value="120">2 hours</option><option value="180">3 hours</option></select></div></div>
   <div class="forq"><label>Booking</label>
   <label class="opt"><input type="radio" name="qkind" value="quote" checked><span><b>In-person quote appointment</b><small>On the quoting calendar under your name, e.g. "Sandgate quote - Fraser": you go to it. GHL texts them the appointment confirmation, the guide, and a reminder the day before.</small></span></label>
+  <div id="goerw"><label>Who's going</label>
+  <label class="opt"><input type="radio" name="goer" value="me" checked><span><b>I'm going</b><small>Suggested times fit around your quotes and the time you've blocked out.</small></span></label>
+  <label class="opt"><input type="radio" name="goer" value="tim"><span><b>Book Tim in</b><small>Suggested times fit around Tim's quotes. It goes in as "Suburb quote - Tim".</small></span></label></div>
   <label class="opt"><input type="radio" name="qkind" value="online"><span><b>Online quote</b><small>No visit. A draft quote (when you've put prices in) waits for Tim to check and send. Nothing goes to them yet.</small></span></label></div>
   <div class="forj"><label>Booking</label>
   <label class="opt"><input type="radio" name="mode" value="confirm" checked><span><b>Confirmed with the client</b><small>Goes in the calendar with nothing sent yet. Tim checks it and puts it on a ute, which texts them the confirmation.</small></span></label>
@@ -204,6 +251,7 @@ main{max-width:520px;padding:0 12px 120px}h1{font-size:18px}
   <div id="reqs"></div>
 </div>
 <div id="toast"></div>
+<div id="pbg"></div><div class="panel" id="calp"></div><div class="panel" id="statp"></div>
 <script>
 'use strict';
 const AGENT_URL = 'https://script.google.com/macros/s/AKfycbyMIYiA5qEPeFXfRgMj3Unh-bh1P6zUdZ4OL-j77nkdjcgD3kngs49trjCjI092gy-UXw/exec';
@@ -258,7 +306,7 @@ function dayRow(d) {
 }
 function render() {
   const app = $('#app');
-  const bar = '<div class="wbar2"><span class="wtitle">Dript · Booking tool</span>' + (POPPED ? '' : '<button id="popout" title="Open as its own small window">⧉ Pop out</button>') + (load(K.code, '') ? '<button id="out" title="Sign out">Sign out</button>' : '') + (page && page.team ? '<button id="tm" aria-label="More" style="all:unset;cursor:pointer;width:22px;text-align:center;opacity:.55">⋯</button>' : '') + '</div>';
+  const bar = '<div class="wbar2"><span class="wtitle">Dript · Calls</span>' + (load(K.code, '') ? '<button id="out" title="Sign out">Sign out</button>' : '') + (page && page.team ? '<button id="tm" aria-label="More" style="all:unset;cursor:pointer;width:22px;text-align:center;opacity:.55">⋯</button>' : '') + '</div>';
   if (!load(K.code, '')) {
     $('#foot').style.display = 'none';
     app.innerHTML = bar + '<div class="gate"><h1>Booking tool</h1><p>Enter your code to open it.</p><input type="password" id="code" autocomplete="off" inputmode="numeric" placeholder="Your code"><button id="go">Open</button></div>';
@@ -267,24 +315,12 @@ function render() {
     hookBar(); return;
   }
   $('#foot').style.display = '';
-  const days = (page && page.widget && page.widget.slots) || [];
-  const first = days[0] ? days[0].date : '';
-  let body = '', week = '';
-  for (const d of days) { const w = weekLabel(d.date, first); if (w !== week) { body += '<h2>' + esc(w) + '</h2>'; week = w; } body += dayRow(d); }
-  const next = days.flatMap((d) => d.slots.filter((s) => s.key !== 'day' && s.free.length).map((s) => ({ d, s })))[0];
-  const upd = page && page.generatedAt ? new Date(page.generatedAt).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' }) : '';
-  app.innerHTML = bar + '<header><div><h1>Free slots</h1><div class="sub">' + (upd ? 'From the ute calendars in GHL · updated ' + esc(upd) : 'Loading…') + '</div></div><div class="tools"><button id="refresh">↻ Refresh</button></div></header>'
-    + (next ? '<div class="next"><span class="dot"></span><div><b>Next free: ' + esc(next.d.long) + ', ' + esc(next.s.time) + '</b><br><span>' + next.s.free.length + ' ute' + (next.s.free.length === 1 ? '' : 's') + ' free that ' + (next.s.key === 'am' ? 'morning' : 'afternoon') + '</span></div></div>' : '')
-    + '<div class="seg"><button data-v="half" class="' + (document.body.classList.contains('whole') ? '' : 'on') + '">Half days</button><button data-v="whole" class="' + (document.body.classList.contains('whole') ? 'on' : '') + '">Full days</button></div>'
-    + (body || '<p class="empty">No free times yet.</p>')
-    + (POPPED ? '' : '<div class="pop">Tip: press <b>⧉ Pop out</b> and the whole tool opens in a small window that stays on top of everything else, so you can keep it beside the call list or any other app.</div>');
+  const paused = page && page.callList === false && !(page.newLeads || []).length;
+  app.innerHTML = bar + '<div class="cbar"><h1>' + (paused ? 'Calls' : '📞 Calls') + '</h1><button class="pri" id="opencal">📅 Calendar</button><button id="openstats">📊 Stats</button><button id="refresh" aria-label="Refresh">↻</button></div>'
+    + (paused ? '<div class="paused">Your call list is paused for now. Your calendar and stats are still here.</div>' : '');
   hookBar();
-  document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => {
-    document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x === b));
-    document.body.classList.toggle('half', b.dataset.v === 'half'); document.body.classList.toggle('whole', b.dataset.v === 'whole');
-    document.querySelectorAll('.chip.sel').forEach((c) => c.classList.remove('sel')); write();
-  });
-  document.querySelectorAll('button.chip').forEach((c) => c.onclick = () => { c.classList.toggle('sel'); write(); });
+  const gw = document.getElementById('goerw'); if (gw) gw.style.display = page && page.rep && page.rep.id !== 'tim' ? '' : 'none';
+  $('#opencal').onclick = () => openPanel('calp'); $('#openstats').onclick = () => openPanel('statp');
   $('#refresh').onclick = () => refresh(false);
 }
 // Tim's login only (page.team): a quiet ⋯ in the top bar opens a bubble with who has the tool open and what they've
@@ -363,6 +399,7 @@ const quoteMode = () => $('#sheet').classList.contains('qv');
 function setKind(k) {
   if (k === 'quote') setTimeout(drawQSugg, 0);
   $('#sheet').classList.toggle('qv', k === 'quote'); $('#sheet').classList.toggle('na', k === 'na');
+  $('#nabg').classList.toggle('on', k === 'na' && $('#sheet').classList.contains('on'));
   if (k === 'na') setTimeout(() => $('#naname').focus(), 30);
   document.querySelectorAll('.kind button').forEach((b) => b.classList.toggle('on', b.dataset.k === k));
   syncQkind();
@@ -375,17 +412,19 @@ function syncQkind() {
 document.querySelectorAll('input[name=qkind]').forEach((r) => r.addEventListener('change', syncQkind));
 document.querySelectorAll('.kind button').forEach((b) => b.onclick = () => setKind(b.dataset.k));
 let sheetY = 0;
-function closeSheet() { $('#sheet').classList.remove('on'); window.scrollTo(0, sheetY); } // back to the same spot on the call list
+function closeSheet() { const pop = $('#sheet').classList.contains('na'); $('#sheet').classList.remove('on'); $('#nabg').classList.remove('on'); if (!pop) window.scrollTo(0, sheetY); } // back to the same spot on the call list
 function openSheet(k) {
   if (!$('#sheet').classList.contains('on')) sheetY = window.scrollY;
   setKind(k);
   if (!document.querySelector('.svc')) svcRow();
   const one = [...document.querySelectorAll('.chip.sel')];
   if (k === 'job' && one.length === 1) { const st = one[0].dataset.sort; setDate(st.slice(0, 10)); $('#time').value = st.slice(11, 16); $('#mins').value = one[0].dataset.k === 'day' ? '510' : '240'; }
-  $('#sheet').classList.add('on'); $('#sheet').scrollTop = 0; drawReqs(); if (k !== 'na') $('#crew').focus();
+  $('#sheet').classList.add('on'); $('#nabg').classList.toggle('on', k === 'na'); $('#sheet').scrollTop = 0; drawReqs(); if (k !== 'na') $('#crew').focus(); else setTimeout(() => { const n = $('#naname'); if (n && !n.value) n.focus(); }, 50);
 }
 $('#openbook').onclick = () => openSheet('job'); $('#openquote').onclick = () => openSheet('quote'); $('#openna').onclick = () => openSheet('na');
 $('#cancel').onclick = closeSheet; $('#naclose').onclick = closeSheet;
+$('#nabg').onclick = closeSheet;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#sheet').classList.contains('on')) closeSheet(); });
 
 // Day in Australian format, with a Monday-first calendar under the box.
 const brisToday = () => new Date(Date.now() + 10 * 3600000).toISOString().slice(0, 10);
@@ -500,20 +539,27 @@ function placeOf(p) {
   const c = sub && (nb.suburbs || []).find((x) => String(x[0]).toLowerCase() === sub);
   return c ? { lat: c[1], lng: c[2], how: 'the middle of ' + c[0] } : null;
 }
+const goer = () => { const g = document.querySelector('input[name=goer]:checked'); return page && page.rep && page.rep.id !== 'tim' && g ? g.value : 'me'; };
+document.addEventListener('change', (e) => { if (e.target && e.target.name === 'goer') { delete nbIdx.form; drawQSugg(); } });
+// Booking rules (Tim, 2026-12-16): never the same day (they can still type a day in), and the next day only when it fits
+// smoothly next to a visit already booked that day (20 minutes' extra drive or less). Their own blocked time is skipped.
+const TOMORROW_MAX_EXTRA = 20;
 function bestTimes(pt) {
-  const vs = ((page && page.myVisits) || []).filter((v) => v.lat != null && Date.parse(v.end) > Date.now());
+  const forTim = goer() === 'tim';
+  const vs = ((page && (forTim ? page.timVisits : page.myVisits)) || []).filter((v) => v.lat != null && Date.parse(v.end) > Date.now());
+  const blockedAt = (d, ms) => { if (forTim || !window.repBlocksOn) return false; const bl = window.repBlocksOn(d) || []; const t = new Date(ms + 10 * 3600000).toISOString().slice(11, 16), m = (x) => +x.slice(0, 2) * 60 + +x.slice(3, 5), a = m(t), b = a + 30; return bl.some((x) => m(x.s) < b && m(x.e) > a); };
   const day = (ms) => new Date(ms + 10 * 3600000).toISOString().slice(0, 10);
   const byDay = {};
   for (const v of vs) (byDay[day(Date.parse(v.start))] = byDay[day(Date.parse(v.start))] || []).push(v);
   const q = 15 * 60000, up = (ms) => Math.ceil(ms / q) * q, down = (ms) => Math.floor(ms / q) * q;
   const out = [];
-  for (let n = 0; n < 15; n++) {
+  for (let n = 1; n < 15; n++) {
     const d = day(Date.now() + n * 86400000);
     if (new Date(d + 'T12:00:00+10:00').getUTCDay() === 0 && !(byDay[d] || []).length) continue; // Sundays only when they already have a visit that day
     const open = Math.max(Date.parse(d + 'T07:30:00+10:00'), up(Date.now() + 60 * 60000)), close = Date.parse(d + 'T18:00:00+10:00');
     const list = (byDay[d] || []).sort((a, b) => a.start.localeCompare(b.start));
     const opts = [];
-    if (!list.length) { const st = Math.max(open, Date.parse(d + 'T09:00:00+10:00')); if (st <= close - 30 * 60000) opts.push({ start: st, extra: null }); }
+    if (!list.length && n > 1) { for (let st = Math.max(open, Date.parse(d + 'T09:00:00+10:00')); st <= close - 30 * 60000; st += q) if (!blockedAt(d, st)) { opts.push({ start: st, extra: null }); break; } }
     for (let i = 0; list.length && i <= list.length; i++) {
       const prev = list[i - 1], next = list[i];
       const after = prev ? Date.parse(prev.end) + drive(prev, pt) * 60000 : null;
@@ -527,7 +573,7 @@ function bestTimes(pt) {
       opts.push({ start, extra: Math.round(extra), prev, next });
     }
     opts.sort((a, b) => a.start - b.start); // in time order, so the arrows step through the day
-    out.push(...opts);
+    out.push(...opts.filter((o) => !blockedAt(d, o.start) && (n > 1 || (o.extra != null && o.extra <= TOMORROW_MAX_EXTRA))));
   }
   return out;
 }
@@ -622,7 +668,7 @@ $('#book').onclick = async () => {
   try {
     await sendReq(Object.assign({ kind, ghlId: person ? person.id : undefined, lines: ls, notes: $('#crew').value.trim(), tbc: $('#addrtbc').checked, date: $('#date').value,
       time: quoteMode() ? $('#qtime').value : $('#time').value, minutes: Number(quoteMode() ? $('#qmins').value : $('#mins').value),
-      confirm: !quoteMode() && document.querySelector('input[name=mode]:checked').value === 'confirm' }, f));
+      confirm: !quoteMode() && document.querySelector('input[name=mode]:checked').value === 'confirm', goer: goer() }, f));
     $('#pv').classList.add('on'); $('#pv').innerHTML = '<b>✓ Sent: ' + esc(f.name) + '</b><br><small>The office computer books it within about 5 minutes. The result shows under Your requests.</small>';
     resetForm(); $('#pv').classList.add('on');
   } catch (e) { $('#pv').classList.add('on'); $('#pv').innerHTML = '<div class="bad"><b>' + esc(e.message) + '</b></div>'; }
@@ -696,15 +742,117 @@ function drawReqs() {
 }
 
 setKind('job');
+// ---------- Calendar and Stats pop-ups (Tim, 2026-12-16: "the only things they should now see... the call list with 2 side
+// by side options, new leads... the pop out calendar and stats"). The calendar holds their own schedule (shifts and gaps
+// they block out, their quote visits) and Tim's booked quote visits, so they can book Tim around what he has.
+const PX = { wk: 0, stWho: 'me', stP: 'week' };
+const pMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const pHm = (n) => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+const pAdd = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const pDow = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
+const p12 = (t) => { const m = pMin(t), h = Math.floor(m / 60) % 12 || 12; return h + (m % 60 ? ':' + String(m % 60).padStart(2, '0') : '') + (m < 720 ? 'am' : 'pm'); };
+const pDay = (d) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const bTime = (iso) => new Date(Date.parse(iso) + 10 * 3600000).toISOString();
+const visitsOn = (list, d) => (list || []).filter((v) => bTime(v.start).slice(0, 10) === d).map((v) => ({ s: bTime(v.start).slice(11, 16), e: bTime(v.end).slice(11, 16), t: v.suburb || v.title }));
+function avKeyT() { return 'dript_rep_avail_' + (page && page.rep ? page.rep.id : ''); }
+function avSt() {
+  const a = page.avail; const st = load(avKeyT(), null);
+  if (st && st.base === a.updatedAt) return st;
+  return { base: a.updatedAt, dirty: false, blocks: JSON.parse(JSON.stringify(a.blocks || {})) };
+}
+function gapsOf(busy, H) {
+  let g = [{ s: pMin(H.start), e: pMin(H.end) }];
+  for (const b of busy) { const bs = pMin(b.s), be = pMin(b.e); g = g.flatMap((x) => (be <= x.s || bs >= x.e ? [x] : [{ s: x.s, e: Math.max(x.s, bs) }, { s: Math.min(x.e, be), e: x.e }]).filter((y) => y.e - y.s >= 30)); }
+  return g;
+}
+window.repBlocksOn = (d) => { if (!page || !page.avail) return null; const st = avSt(); return st.blocks[d] || []; };
+function openPanel(id) { $('#pbg').classList.add('on'); document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === id)); if (id === 'calp') drawCalP(); else drawStatP(); }
+function closePanel() { $('#pbg').classList.remove('on'); document.querySelectorAll('.panel').forEach((p) => p.classList.remove('on')); }
+function drawCalP() {
+  const el = $('#calp'), a = page.avail, me = page.rep ? page.rep.name : 'You';
+  const H = a ? a.hours : { start: '07:00', end: '18:00', days: [1, 2, 3, 4, 5, 6] };
+  const today = new Date(Date.now() + 10 * 3600000).toISOString().slice(0, 10);
+  const mon = pAdd(today, -((pDow(today) + 6) % 7)), wk = pAdd(mon, PX.wk * 7);
+  const st = a ? avSt() : null;
+  const mine = a ? (a.booked || []).map((b) => ({ start: new Date(b.day + 'T' + b.s + ':00+10:00').toISOString(), end: new Date(b.day + 'T' + b.e + ':00+10:00').toISOString(), suburb: b.title.replace(/ quote - .*$/i, '') })) : (page.myVisits || []);
+  const times = []; for (let m = 5 * 60; m <= 22 * 60; m += 30) times.push(pHm(m));
+  const opts = (sel) => times.map((t) => '<option value="' + t + '"' + (t === sel ? ' selected' : '') + '>' + p12(t) + '</option>').join('');
+  let free = 0, rows = '';
+  for (let i = 0; i < 7; i++) {
+    const d = pAdd(wk, i), open = d >= today && H.days.includes(pDow(d));
+    const blocks = st ? st.blocks[d] || [] : [], myV = visitsOn(mine, d), timV = page.timVisits ? visitsOn(page.timVisits, d) : [];
+    if (!open) { rows += '<div class="cd off"><b>' + esc(pDay(d)) + '</b><span>' + (d < today ? 'Gone' : 'No quotes') + '</span></div>'; continue; }
+    const gaps = a ? gapsOf(blocks.concat(myV), H) : [];
+    const hrs = (gaps.reduce((t, g) => t + g.e - g.s, 0) + myV.reduce((t, v) => t + pMin(v.e) - pMin(v.s), 0)) / 60; free += hrs;
+    const items = blocks.map((b, k) => ({ s: b.s, h: '<span class="ci blk">' + p12(b.s) + '–' + p12(b.e) + ' ' + esc(b.why) + (a ? ' <button data-del="' + k + '" aria-label="Remove">×</button>' : '') + '</span>' }))
+      .concat(myV.map((v) => ({ s: v.s, h: '<span class="ci me">' + p12(v.s) + ' ' + esc(me) + ': ' + esc(v.t) + ' quote</span>' })))
+      .concat(timV.map((v) => ({ s: v.s, h: '<span class="ci tim">' + p12(v.s) + ' Tim: ' + esc(v.t) + ' quote</span>' })))
+      .sort((x, y) => pMin(x.s) - pMin(y.s)).map((x) => x.h).join('');
+    rows += '<div class="cd" data-d="' + d + '"><div class="cdh"><b>' + esc(pDay(d)) + '</b>' + (a ? '<span class="' + (hrs ? 'g' : '') + '">' + (hrs ? Math.round(hrs * 10) / 10 + 'h free' : 'Not free') + '</span>' : '') + '</div>'
+      + '<div class="cis">' + (items || '<span class="ci none">Nothing booked</span>') + (a && gaps.length ? '<span class="ci fr">Free ' + gaps.map((g) => p12(pHm(g.s)) + '–' + p12(pHm(g.e))).join(', ') + '</span>' : '') + '</div>'
+      + (a ? '<details class="cadd"><summary>＋ Block out time</summary><div><select data-k="s">' + opts('09:00') + '</select><span>to</span><select data-k="e">' + opts('17:00') + '</select><select data-k="why"><option>Work shift</option><option>Uni / study</option><option>Personal</option><option>Other</option></select><button data-add>Block</button><button data-all>Busy all day</button>' + (blocks.length ? '<button data-clear>Clear day</button>' : '') + '</div></details>' : '') + '</div>';
+  }
+  free = Math.round(free * 10) / 10;
+  const low = a && free < a.minWeekHours;
+  el.innerHTML = '<div class="ph"><b>📅 Calendar</b><button class="px" data-close>✕</button></div>'
+    + '<div class="pseg"><button data-wk="0" class="' + (PX.wk ? '' : 'on') + '">This week</button><button data-wk="1" class="' + (PX.wk ? 'on' : '') + '">Next week</button></div>'
+    + '<div class="key"><span class="ci blk">Your blocked time</span><span class="ci me">Your quotes</span>' + (page.timVisits ? '<span class="ci tim">Tim’s quotes</span>' : '') + (a ? '<span class="ci fr">Free</span>' : '') + '</div>'
+    + (a ? '<div class="phint">Put in your shifts from other jobs and anything else you can’t do. The rest, ' + p12(H.start) + '–' + p12(H.end) + ' Mon to Sat, is free for quotes. <b>' + free + 'h free this week.</b></div>' : '')
+    + (low ? '<div class="plow">Under ' + a.minWeekHours + ' hours free this week, so Tim will go to your quotes for you. Come back and update this when your schedule opens up.</div>' : '')
+    + rows
+    + (a ? '<div class="psave"><span>' + (st.dirty ? 'Not saved yet' : a.updatedAt ? 'Saved' : 'Nothing saved yet') + '</span>' + (PX.wk ? '' : '<button data-copy class="ghost">Copy to next week</button>') + '<button id="avsave"' + (st.dirty ? '' : ' disabled') + '>Save</button></div>' : '');
+  const keep = () => { st.dirty = true; save(avKeyT(), st); drawCalP(); };
+  el.querySelectorAll('[data-wk]').forEach((b) => b.onclick = () => { PX.wk = +b.dataset.wk; drawCalP(); });
+  el.querySelector('[data-close]').onclick = closePanel;
+  if (!a) return;
+  el.querySelectorAll('.cd[data-d]').forEach((c) => {
+    const d = c.dataset.d, list = () => (st.blocks[d] = st.blocks[d] || []);
+    const v = (k) => c.querySelector('[data-k="' + k + '"]').value;
+    c.querySelector('[data-add]').onclick = () => { if (pMin(v('e')) <= pMin(v('s'))) return toast('The end time needs to be after the start'); list().push({ s: v('s'), e: v('e'), why: v('why') }); list().sort((x, y) => pMin(x.s) - pMin(y.s)); keep(); };
+    c.querySelector('[data-all]').onclick = () => { st.blocks[d] = [{ s: '05:00', e: '22:00', why: v('why') === 'Work shift' ? 'Busy all day' : v('why') }]; keep(); };
+    const cl = c.querySelector('[data-clear]'); if (cl) cl.onclick = () => { st.blocks[d] = []; keep(); };
+    c.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => { list().splice(+b.dataset.del, 1); keep(); });
+  });
+  const cp = el.querySelector('[data-copy]'); if (cp) cp.onclick = () => { for (let i = 0; i < 7; i++) st.blocks[pAdd(mon, 7 + i)] = JSON.parse(JSON.stringify(st.blocks[pAdd(mon, i)] || [])); keep(); toast('Copied to next week'); };
+  $('#avsave').onclick = async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Saving…';
+    const days = {}; for (let i = 0; i < 14; i++) { const d = pAdd(mon, i); if (d >= today) days[d] = st.blocks[d] || []; }
+    try { await sendReq({ kind: 'avail', name: '-', days }); st.dirty = false; st.base = '__sent'; page.avail.blocks = JSON.parse(JSON.stringify(st.blocks)); page.avail.updatedAt = '__sent'; save(K.page, page); save(avKeyT(), st); toast('Saved. Tim can see when you’re free'); drawCalP(); }
+    catch (err) { toast(String(err.message || err)); e.target.disabled = false; e.target.textContent = 'Save'; }
+  };
+}
+function drawStatP() {
+  const el = $('#statp'), ts = page.teamStats; if (!ts) { el.innerHTML = '<div class="ph"><b>📊 Stats</b><button class="px" data-close>✕</button></div><p class="phint">No stats yet.</p>'; el.querySelector('[data-close]').onclick = closePanel; return; }
+  const myId = page.rep ? page.rep.id : 'tim', P = PX.stP;
+  const cash = (n) => '$' + Math.round(n || 0).toLocaleString('en-AU');
+  const pc = (n) => n == null ? '–' : n + '%';
+  const me = ts.people.find((p) => p.id === myId) || ts.people[0], f = me[P];
+  const tiles = [['Calls logged', f.calls], ['Quote visits booked', f.visits], ['Quotes sent', f.quotes], ['Quoted', cash(f.quoted)], ['Sold', f.sold], ['Sold value', cash(f.soldValue)], ['Close rate', pc(f.closeRate)]];
+  const team = ts.people.map((p) => { const x = p[P]; return '<tr' + (p.id === myId ? ' class="me"' : '') + '><td>' + esc(p.name) + '</td><td>' + x.calls + '</td><td>' + x.visits + '</td><td>' + x.quotes + '</td><td>' + x.sold + '</td><td>' + cash(x.soldValue) + '</td><td>' + pc(x.closeRate) + '</td></tr>'; }).join('');
+  const sum = (k) => ts.people.reduce((t, p) => t + (p[P][k] || 0), 0);
+  el.innerHTML = '<div class="ph"><b>📊 Stats</b><button class="px" data-close>✕</button></div>'
+    + '<div class="pseg"><button data-who="me" class="' + (PX.stWho === 'me' ? 'on' : '') + '">Mine</button><button data-who="team" class="' + (PX.stWho === 'team' ? 'on' : '') + '">Team</button></div>'
+    + '<div class="pseg sm"><button data-p="week" class="' + (P === 'week' ? 'on' : '') + '">This week</button><button data-p="month" class="' + (P === 'month' ? 'on' : '') + '">This month</button></div>'
+    + (PX.stWho === 'me' ? '<div class="tiles">' + tiles.map(([l, v]) => '<div class="tile"><b>' + esc(v) + '</b><span>' + esc(l) + '</span></div>').join('') + '</div>'
+      : '<table class="tt"><thead><tr><th></th><th>Calls</th><th>Visits</th><th>Quotes</th><th>Sold</th><th>Sold $</th><th>Close</th></tr></thead><tbody>' + team + '</tbody><tfoot><tr><td>Team</td><td>' + sum('calls') + '</td><td>' + sum('visits') + '</td><td>' + sum('quotes') + '</td><td>' + sum('sold') + '</td><td>' + cash(sum('soldValue')) + '</td><td></td></tr></tfoot></table>')
+    + '<p class="phint">Close rate: of the quotes sent in that time, how many are accepted so far. Updates through the day.</p>';
+  el.querySelector('[data-close]').onclick = closePanel;
+  el.querySelectorAll('[data-who]').forEach((b) => b.onclick = () => { PX.stWho = b.dataset.who; drawStatP(); });
+  el.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { PX.stP = b.dataset.p; drawStatP(); });
+}
+$('#pbg').onclick = closePanel;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#pbg').classList.contains('on')) closePanel(); });
+
 render();
 refresh(!!page);
+if (location.hash === '#cal' && page && load(K.code, '')) setTimeout(() => openPanel('calp'), 300);
 async function ping() {
   if (document.visibilityState !== 'visible' || !page || !page.rep || !load(K.code, '')) return;
   const edit = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), key: '__widget:' + page.rep.id, at: new Date().toISOString(), note: JSON.stringify({ kind: 'ping' }) };
   try { await fetch(AGENT_URL, { method: 'POST', body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit }) }); } catch {}
 }
 setTimeout(ping, 20000); setInterval(ping, 5 * 60 * 1000);
-setInterval(() => { if (document.visibilityState === 'visible' && !document.querySelector('.chip.sel') && !$('#sheet').classList.contains('on')) refresh(true); }, 10 * 60 * 1000);
+setInterval(() => { if (document.visibilityState === 'visible' && !document.querySelector('.chip.sel') && !$('#sheet').classList.contains('on')) refresh(true); }, 3 * 60 * 1000);
 </script>
 <section id="cl" hidden>
   <button id="clbar"><span class="clt">📞 Call list</span><span id="clcount"></span><span class="clchev">▾</span></button>
@@ -911,8 +1059,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
     const sec = $('#cl');
     if (POPPED || ((!data || !leads().length) && !newL().length) || !load(K.code, '')) { sec.hidden = true; document.body.classList.remove('hascl'); return; }
     sec.hidden = false; document.body.classList.add('hascl');
-    sec.classList.toggle('open', !!load(CK.open, false));
-    document.body.classList.toggle('clonly', !!load(CK.only, false) && !!load(CK.open, false));
+    sec.classList.add('open'); save(CK.open, true); // always open: the call list is the page now
     $('#clowner').textContent = (data && data.owner) || 'Tom';
     const hasTom = !!(data && leads().length); // logins without Tom's list (Phoenix) only get New leads
     if (!hasTom) view = 'new';
