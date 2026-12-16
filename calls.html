@@ -481,6 +481,9 @@ function applyLocal(e) {
   if (e.outcome === 'booked') { l.category = 'upcoming'; l.nextCall = null; l.nextTime = null; }
   if (e.outcome === 'no-answer' && e.nextCall === undefined && (!l.nextCall || l.nextCall <= today)) l.nextCall = addDays(today, 2);
   else if (e.outcome && e.outcome !== 'note' && e.nextCall === undefined && l.nextCall && l.nextCall <= today) l.nextCall = null;
+  // Same as FOLLOW_UP_DAYS in calls.ts: a logged call takes the lead off today's list until it's worth calling again.
+  const follow = ({ spoke: 7, quoted: 4, 'not-ready': 30, 'not-interested': 180 })[e.outcome || ''];
+  if (follow && e.nextCall === undefined && !l.nextCall) l.nextCall = addDays(today, follow);
   if (e.outcome || (e.note || '').trim()) {
     const entry = { at: e.at, outcome: e.outcome || '', note: (e.note || '').trim(), by: 'Tim' };
     l.log = [entry].concat(l.log || []);
@@ -776,8 +779,9 @@ function renderSheet() {
     <div class="sheet-head"><h2>${esc(l.name)}${star(l)}<small>${esc(l.address || '')}</small></h2>
       <div class="head-r"><b class="${l.value ? 'gain' : ''}">${money(l.value)}</b><button class="x" id="x" aria-label="Close">✕</button></div></div>
     <div class="actions">${mobile
-      ? `<a class="call num" href="tel:${esc(tel)}" data-copy="${esc(prettyPhone(l.phone))}">${esc(prettyPhone(l.phone))}</a><a href="sms:${esc(tel)}">Text</a><a class="${l.email ? '' : 'off'}" href="mailto:${esc(l.email)}">Email</a>`
-      : `<a class="call ${l.email ? '' : 'off'}" href="mailto:${esc(l.email)}">Email</a><a class="${tel ? '' : 'off'}" href="tel:${esc(tel)}">${tel ? 'Call landline' : 'No phone'}</a><a class="off">Text</a>`}</div>
+      ? `<a class="call num" href="tel:${esc(tel)}" data-copy="${esc(prettyPhone(l.phone))}">${esc(prettyPhone(l.phone))}</a><a href="#" data-gmsg="sms">Text</a><a href="#" class="${l.email ? '' : 'off'}" data-gmsg="email">Email</a>`
+      : `<a href="#" class="call ${l.email ? '' : 'off'}" data-gmsg="email">Email</a><a class="${tel ? '' : 'off'}" href="tel:${esc(tel)}">${tel ? 'Call landline' : 'No phone'}</a><a class="off">Text</a>`}</div>
+    <div id="gmsg"></div>
     ${bookingHTML(l)}
     <dl class="facts">
       <dt>Wants</dt><dd>${esc(svc) || '<span class="muted">not on file</span>'}</dd>
@@ -830,6 +834,43 @@ function renderSheet() {
   const sheet = document.getElementById('sheet');
   document.getElementById('x').addEventListener('click', closeLead);
   // On the Mac the number copies (you dial on your phone); on the phone it still rings.
+  // Text / Email: written here, sent from GHL (Tim, 2026-12-11), never the phone's or Mac's own Messages / Mail.
+  sheet.querySelectorAll('[data-gmsg]').forEach(b => b.addEventListener('click', e => {
+    e.preventDefault(); if (b.classList.contains('off')) return;
+    const box = document.getElementById('gmsg'), kind = b.dataset.gmsg;
+    if (box.dataset.kind === kind) { box.innerHTML = ''; box.dataset.kind = ''; return; }
+    box.dataset.kind = kind;
+    const pg = (() => { try { return JSON.parse(localStorage.getItem('dript_rep_page') || 'null'); } catch { return null; } })();
+    const who = REP && pg && pg.rep && pg.rep.id !== 'james' ? pg.rep.name : 'Tim';
+    const w = String(l.name || '').trim().split(/\s+/)[0] || ''; const first = w.length > 1 && /^[A-Za-z'-]+$/.test(w) ? w[0].toUpperCase() + w.slice(1).toLowerCase() : 'there';
+    const st = String(l.address || '').split(',')[0].trim() || 'your place', q = quoted(l);
+    const body = kind === 'sms'
+      ? 'Hi ' + first + ', ' + who + ' from Dript Exterior Cleaning here. ' + (q ? 'Just following up on the quote for ' + st + ". If you've got any questions I'm happy to help, or I can lock in a time that suits." : 'Just following up on your enquiry for ' + st + ". I've got a few quotes nearby over the next few days and I'd be happy to pop by. Just let me know a day and time that suits.") + ' Thank you, ' + who
+      : 'Hi ' + first + ',\n\n' + (q ? 'Just following up on the quote for ' + st + ". If you've got any questions I'm happy to help, or I can lock in a time that suits you." : 'Thanks for your enquiry for ' + st + ". I've got a few quotes nearby over the next few days and I'd be happy to pop by. Just reply with a day and time that suits, or your mobile and I'll give you a call.") + '\n\nThank you,\n' + who + '\nDript Exterior Cleaning';
+    box.innerHTML = '<div style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:12px">'
+      + '<div class="muted" style="font-size:12.5px;margin-bottom:6px">' + (kind === 'sms' ? 'Text to ' + esc(prettyPhone(l.phone)) : 'Email to ' + esc(l.email)) + ', sent from GHL</div>'
+      + (kind === 'email' ? '<input id="gsub" style="width:100%;box-sizing:border-box;margin-bottom:6px" value="' + esc(q ? 'Your Dript quote for ' + st : 'Your Dript Exterior Cleaning enquiry') + '">' : '')
+      + '<textarea id="gbody" rows="' + (kind === 'sms' ? 5 : 9) + '" style="width:100%;box-sizing:border-box">' + esc(body) + '</textarea>'
+      + '<button id="gsend" class="save" style="margin-top:6px">Send ' + (kind === 'sms' ? 'text' : 'email') + '</button></div>';
+    document.getElementById('gsend').onclick = async () => {
+      const text = document.getElementById('gbody').value.trim(); if (!text) return toast('Write the message first');
+      const subject = kind === 'email' ? (document.getElementById('gsub').value.trim() || 'Dript Exterior Cleaning') : '';
+      const ghlId = /^[A-Za-z0-9]{15,30}$/.test(String(l.key)) ? l.key : (l.ghlId || null);
+      const person = { name: l.name, phone: l.phone || '', email: l.email || '', address: l.address || '' };
+      box.innerHTML = ''; box.dataset.kind = ''; toast((kind === 'sms' ? 'Text' : 'Email') + ' to ' + l.name + ' is on its way from GHL ✓');
+      try {
+        if (LOCAL) {
+          const res = await fetch(kind === 'sms' ? '/nearby/sms/send' : '/nearby/email', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(kind === 'sms' ? { person, body: text, contactId: ghlId } : Object.assign({}, person, { subject, body: text })) });
+          const out = await res.json().catch(() => ({})); if (!res.ok) throw new Error(out.error || 'Not sent');
+        } else {
+          const rep = REP && pg && pg.rep ? pg.rep.id : 'tim';
+          const req = Object.assign({ kind, ghlId, body: text }, person, kind === 'email' ? { subject } : {});
+          await script({ action: 'repUpdate', edit: { id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), key: '__widget:' + rep, at: new Date().toISOString(), note: JSON.stringify(req) } });
+        }
+      } catch (err) { toast('Not sent to ' + l.name + ': ' + (err.message || err)); }
+    };
+  }));
   sheet.querySelector('[data-copy]')?.addEventListener('click', e => {
     if (!LOCAL) return;
     e.preventDefault();
