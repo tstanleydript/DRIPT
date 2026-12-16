@@ -64,6 +64,23 @@
   .send{width:100%;font:inherit;font-weight:600;padding:12px;border-radius:12px;border:0;background:var(--brand);color:#fff;cursor:pointer;margin-top:12px}
   .send:disabled{opacity:.5}
   .hint{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+  .av-wk{display:flex;align-items:center;gap:10px;font-size:16px;margin:18px 0 8px;flex-wrap:wrap}.av-wk small{color:var(--muted);font-weight:400}
+  .av-wk span{font-size:13px;padding:2px 10px;border-radius:999px}.g{color:var(--green)}.av-wk .g{background:var(--green-soft)}.av-wk .r{background:var(--red-soft);color:var(--red)}
+  .av-low{background:var(--amber-soft);border-color:transparent;color:var(--amber);font-size:14px}
+  .av-day{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
+  .av-day.off{opacity:.55;padding:8px 12px}.av-h{display:flex;justify-content:space-between;font-size:14px}.av-h span{color:var(--muted);font-size:13px}.av-h span.g{color:var(--green);font-weight:600}
+  .av-bar{position:relative;height:14px;border-radius:7px;background:var(--bg);margin:8px 0 2px;overflow:hidden}
+  .av-bar i{position:absolute;top:0;bottom:0}.av-bar .f{background:var(--green);opacity:.75}.av-bar .b{background:var(--red);opacity:.55}.av-bar .q{background:var(--brand)}
+  .av-ax{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+  .av-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .chip{font-size:12.5px;padding:3px 4px 3px 10px;border-radius:999px;background:var(--red-soft);color:var(--red);display:inline-flex;align-items:center;gap:2px}
+  .chip.q{background:var(--blue-soft);color:var(--blue);padding-right:10px}.chip.f{background:var(--green-soft);color:var(--green);padding-right:10px}
+  .chip button{border:0;background:none;color:inherit;font-size:16px;cursor:pointer;padding:0 6px}
+  .av-add{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+  .av-add select,.av-add button{font:inherit;font-size:13px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+  .av-add button{background:var(--surface);cursor:pointer}.av-add button[data-add]{background:var(--brand);border-color:var(--brand);color:#fff}
+  .av-save{position:sticky;bottom:10px;display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:13px;color:var(--muted)}
+  .av-save button{font:inherit;font-weight:700;padding:9px 22px;border-radius:10px;border:0;background:var(--brand);color:#fff;cursor:pointer}.av-save button:disabled{opacity:.45;cursor:default}
   .day{margin-bottom:8px}.day h4{margin:0 0 6px;font-size:14px}
   .slot{font:inherit;font-size:13.5px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;margin:0 6px 6px 0}
   .slot.on{background:var(--brand);border-color:var(--brand);color:#fff}
@@ -93,7 +110,7 @@ const fmtDT = s => s ? new Date(s).toLocaleString('en-AU', { weekday: 'short', d
 function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2600); }
 
 let page = load(K.page, null);
-const view = { tab: location.hash === '#book' || document.body.classList.contains('widget') ? 'book' : load(K.tab, 'stats'), day: null, q: '', st: '' };
+const view = { tab: location.hash === '#avail' ? 'avail' : location.hash === '#book' || document.body.classList.contains('widget') ? 'book' : load(K.tab, 'stats'), day: null, q: '', st: '' };
 
 async function refresh(quiet) {
   if (!load(K.code, '')) return render();
@@ -113,7 +130,10 @@ async function refresh(quiet) {
   render();
 }
 
+// Tim, Will, James and Fraser use the call page now (rep-tool.html: call list, Calendar, Stats; Tim, 2026-12-16). Same code.
+const CALL_PAGE = ['tim', 'will', 'james', 'fraser'];
 function render() {
+  if (page && page.rep && CALL_PAGE.includes(page.rep.id) && !new URLSearchParams(location.search).has('full')) { location.replace('rep-tool.html' + (location.hash === '#avail' ? '#cal' : '')); return; }
   const app = document.getElementById('app');
   if (!load(K.code, '')) {
     app.innerHTML = `<div class="gate"><div class="brand" style="font-size:20px">DRIP<span>T</span></div>
@@ -129,14 +149,14 @@ function render() {
   const name = (page.rep && page.rep.name) || 'You';
   app.innerHTML = `
     <header><div class="brand">DRIP<span>T</span></div><div class="who">${esc(name)} · <a href="#" id="out" style="color:var(--muted)">sign out</a></div></header>
-    <nav><button data-tab="stats" class="${view.tab === 'stats' ? 'on' : ''}">My stats</button><button data-tab="leads" class="${view.tab === 'leads' ? 'on' : ''}">My leads <b>${(page.myLeads || []).length}</b></button>${page.myQuotes ? `<button data-tab="quotes" class="${view.tab === 'quotes' ? 'on' : ''}">My quotes <b>${page.myQuotes.length}</b></button>` : ''}<button data-tab="book" class="${view.tab === 'book' ? 'on' : ''}">Book</button><a href="./nearby.html">Who to call</a>
+    <nav><button data-tab="stats" class="${view.tab === 'stats' ? 'on' : ''}">My stats</button><button data-tab="leads" class="${view.tab === 'leads' ? 'on' : ''}">My leads <b>${(page.myLeads || []).length}</b></button>${page.myQuotes ? `<button data-tab="quotes" class="${view.tab === 'quotes' ? 'on' : ''}">My quotes <b>${page.myQuotes.length}</b></button>` : ''}<button data-tab="book" class="${view.tab === 'book' ? 'on' : ''}">Book</button>${page.avail ? `<button data-tab="avail" class="${view.tab === 'avail' ? 'on' : ''}">My availability</button>` : ''}<a href="./nearby.html">Who to call</a>
       <button id="reload" aria-label="Refresh">↻</button>${page.callList === false ? '' : '<a class="calls" href="./rep-tool.html?calls=1">Call list ›</a>'}</nav>
     <div id="body"></div>
     <p class="meta">Updated ${esc(fmtDT(page.generatedAt))}. The office computer refreshes this through the day.</p>`;
   app.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { view.tab = b.dataset.tab; view.qd = null; save(K.tab, view.tab); render(); }));
   document.getElementById('reload').addEventListener('click', () => refresh(false));
   document.getElementById('out').addEventListener('click', e => { e.preventDefault(); ['dript_rep_code', 'dript_rep_page', 'dript_rep_calls', 'dript_rep_outbox', 'dript_rep_widget_sent'].forEach(k => localStorage.removeItem(k)); page = null; render(); });
-  if (view.tab === 'leads') renderLeads(); else if (view.tab === 'quotes') renderQuotes(); else if (view.tab === 'book') renderBook(); else renderStats();
+  if (view.tab === 'avail' && page.avail) renderAvail(); else if (view.tab === 'leads') renderLeads(); else if (view.tab === 'quotes') renderQuotes(); else if (view.tab === 'book') renderBook(); else renderStats();
 }
 
 // The review site's own Stats page for this rep, one copy per day; its day and month links come back here.
@@ -275,6 +295,90 @@ async function sendReq(req) {
   if (!out.ok) throw new Error(out.error || 'Not sent');
   save(K.sent, [{ id, at: edit.at, kind: req.kind, client: req.name }].concat(sentList()).slice(0, 40));
   return id;
+}
+
+// My availability (rep-avail.ts in the agent): shifts from their other jobs and any gaps they want blocked, next two weeks.
+// Whatever is left inside the quoting hours is free time Tim can book quote visits into.
+const AV = { why: ['Work shift', 'Uni / study', 'Personal', 'Other'] };
+const avMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const avHm = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+const avAdd = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const avDow = d => new Date(d + 'T00:00:00Z').getUTCDay();
+const avLabel = t => { const m = avMin(t), h = Math.floor(m / 60) % 12 || 12; return h + (m % 60 ? ':' + String(m % 60).padStart(2, '0') : '') + (m < 720 ? 'am' : 'pm'); };
+const avDay = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+function avKey() { return 'dript_rep_avail_' + page.rep.id; }
+function avState() {
+  const a = page.avail, today = a.today || tomorrow();
+  const st = load(avKey(), null);
+  if (st && st.base === a.updatedAt) return st;
+  return { base: a.updatedAt, dirty: false, blocks: JSON.parse(JSON.stringify(a.blocks || {})) };
+}
+function avFree(blocks, booked) {
+  const H = page.avail.hours;
+  let gaps = [{ s: avMin(H.start), e: avMin(H.end) }];
+  for (const b of blocks.concat(booked)) {
+    const bs = avMin(b.s), be = avMin(b.e);
+    gaps = gaps.flatMap(g => (be <= g.s || bs >= g.e ? [g] : [{ s: g.s, e: Math.max(g.s, bs) }, { s: Math.min(g.e, be), e: g.e }]).filter(x => x.e - x.s >= 30));
+  }
+  return gaps;
+}
+function renderAvail() {
+  const body = document.getElementById('body');
+  const a = page.avail, H = a.hours, today = a.today;
+  const st = avState();
+  const mon = avAdd(today, -((avDow(today) + 6) % 7));
+  const times = []; for (let m = 5 * 60; m <= 22 * 60; m += 30) times.push(avHm(m));
+  const opts = (sel) => times.map(t => `<option value="${t}"${t === sel ? ' selected' : ''}>${avLabel(t)}</option>`).join('');
+  const span = avMin(H.end) - avMin(H.start);
+  const pos = (s, e) => { const x = Math.max(0, avMin(s) - avMin(H.start)), y = Math.min(span, avMin(e) - avMin(H.start)); return y > x ? `left:${x / span * 100}%;width:${(y - x) / span * 100}%` : 'display:none'; };
+  let html = `<div class="card av-top"><b>When can you do quotes?</b><p class="hint" style="margin-top:4px">Put in your shifts from other jobs, and block out any other times you can't do quotes. Everything else between ${avLabel(H.start)} and ${avLabel(H.end)}, Monday to Saturday, is free for Tim to book quotes in for you. Tap Save when you're done.</p></div>`;
+  for (let w = 0; w < 2; w++) {
+    const wk = avAdd(mon, w * 7);
+    let free = 0, rows = '';
+    for (let i = 0; i < 7; i++) {
+      const d = avAdd(wk, i), open = d >= today && H.days.includes(avDow(d));
+      const blocks = st.blocks[d] || [], booked = (a.booked || []).filter(b => b.day === d);
+      const gaps = open ? avFree(blocks, booked) : [];
+      const hrs = (gaps.reduce((t, g) => t + g.e - g.s, 0) + booked.reduce((t, b) => t + avMin(b.e) - avMin(b.s), 0)) / 60;
+      if (open) free += hrs;
+      if (!open) { rows += `<div class="av-day off"><div class="av-h"><b>${esc(avDay(d))}</b><span>${d < today ? 'Gone' : 'No quotes on Sundays'}</span></div></div>`; continue; }
+      rows += `<div class="av-day" data-d="${d}"><div class="av-h"><b>${esc(avDay(d))}</b><span class="${hrs ? 'g' : ''}">${hrs ? (Math.round(hrs * 10) / 10) + 'h free' : 'Not free'}</span></div>
+        <div class="av-bar">${gaps.map(g => `<i class="f" style="${pos(avHm(g.s), avHm(g.e))}"></i>`).join('')}${blocks.map(b => `<i class="b" style="${pos(b.s, b.e)}"></i>`).join('')}${booked.map(b => `<i class="q" style="${pos(b.s, b.e)}"></i>`).join('')}</div>
+        <div class="av-ax"><span>${avLabel(H.start)}</span><span>12pm</span><span>${avLabel(H.end)}</span></div>
+        <div class="av-chips">${blocks.map((b, k) => `<span class="chip">${esc(b.why)} ${avLabel(b.s)}–${avLabel(b.e)} <button data-del="${k}" aria-label="Remove">×</button></span>`).join('')}${booked.map(b => `<span class="chip q">Quote booked ${avLabel(b.s)}: ${esc(b.title)}</span>`).join('')}${gaps.length && blocks.length ? `<span class="chip f">Free ${gaps.map(g => avLabel(avHm(g.s)) + '–' + avLabel(avHm(g.e))).join(', ')}</span>` : ''}</div>
+        <div class="av-add"><select data-k="s">${opts('09:00')}</select><span>to</span><select data-k="e">${opts('17:00')}</select><select data-k="why">${AV.why.map(x => `<option>${x}</option>`).join('')}</select><button data-add>Block</button><button data-all>Busy all day</button>${blocks.length ? '<button data-clear>Clear</button>' : ''}</div></div>`;
+    }
+    free = Math.round(free * 10) / 10;
+    const enough = free >= a.minWeekHours;
+    html += `<h3 class="av-wk">${w ? 'Next week' : 'This week'} <small>from ${esc(avDay(wk))}</small><span class="${enough ? 'g' : 'r'}">${free}h free</span>${w ? '<button class="add" data-copy>Same as this week</button>' : ''}</h3>`;
+    if (!enough) html += `<div class="card av-low">Under ${a.minWeekHours} hours free this week, so Tim will go to your quotes for you. Come back and update this when your schedule opens up.</div>`;
+    html += rows;
+  }
+  html += `<div class="av-save"><span>${st.dirty ? 'Not saved yet' : a.updatedAt ? 'Saved' : 'Nothing saved yet'}</span><button id="avsave"${st.dirty ? '' : ' disabled'}>Save</button></div>`;
+  body.innerHTML = html;
+  const keep = () => { st.dirty = true; save(avKey(), st); renderAvail(); };
+  body.querySelectorAll('.av-day[data-d]').forEach(el => {
+    const d = el.dataset.d, list = () => (st.blocks[d] = st.blocks[d] || []);
+    const v = k => el.querySelector(`[data-k="${k}"]`).value;
+    el.querySelector('[data-add]').addEventListener('click', () => {
+      if (avMin(v('e')) <= avMin(v('s'))) return toast('The end time needs to be after the start');
+      list().push({ s: v('s'), e: v('e'), why: v('why') }); list().sort((x, y) => avMin(x.s) - avMin(y.s)); keep();
+    });
+    el.querySelector('[data-all]').addEventListener('click', () => { st.blocks[d] = [{ s: '05:00', e: '22:00', why: v('why') === 'Work shift' ? 'Busy all day' : v('why') }]; keep(); });
+    const c = el.querySelector('[data-clear]'); if (c) c.addEventListener('click', () => { st.blocks[d] = []; keep(); });
+    el.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { list().splice(+b.dataset.del, 1); keep(); }));
+  });
+  const cp = body.querySelector('[data-copy]');
+  if (cp) cp.addEventListener('click', () => { for (let i = 0; i < 7; i++) { const src = avAdd(mon, i), dst = avAdd(mon, 7 + i); st.blocks[dst] = JSON.parse(JSON.stringify(st.blocks[src] || [])); } keep(); toast('Copied this week\'s blocks to next week'); });
+  document.getElementById('avsave').addEventListener('click', async e => {
+    e.target.disabled = true; e.target.textContent = 'Saving…';
+    const days = {}; for (let i = 0; i < 14; i++) { const d = avAdd(mon, i); if (d >= today) days[d] = st.blocks[d] || []; }
+    try {
+      await sendReq({ kind: 'avail', name: '-', days });
+      st.dirty = false; st.base = '__sent'; page.avail.blocks = JSON.parse(JSON.stringify(st.blocks)); page.avail.updatedAt = '__sent'; save(K.page, page); save(avKey(), st);
+      toast('Saved. Tim can see your free times now'); renderAvail();
+    } catch (err) { toast(String(err.message || err)); e.target.disabled = false; e.target.textContent = 'Save'; }
+  });
 }
 
 function renderBook() {
