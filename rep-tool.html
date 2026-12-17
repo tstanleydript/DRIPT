@@ -1325,5 +1325,150 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
 })();
 </script>
 
+<!-- Call tool quiz (Tim, 2026-12-17): its own section at the end, any time, never locks anything. Levels: 1 What next + True or false,
+     2 Spot the mistake + Put in order, 3 Why it matters. All 5 right moves up a level. Bank: src/quiz-bank.json (node src/rep-quiz.ts embed). -->
+<section id="qz" hidden>
+  <div class="qzhead"><span class="qzt">Call tool quiz</span><span id="qzlvl"></span></div>
+  <div id="qzbody"></div>
+</section>
+<style>
+#qz{max-width:640px;margin:0 auto;padding:6px 18px 120px}
+body.popped #qz{display:none!important}
+body.hasqz #cl{padding-bottom:12px}
+.qzhead{display:flex;align-items:baseline;gap:10px;margin:10px 0 8px}.qzt{font-weight:800;font-size:16px}#qzlvl{font-size:12.5px;color:var(--muted)}
+.qzcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.qzcard p{margin:0 0 10px;line-height:1.4}.qzsm{font-size:12.5px;color:var(--muted)}
+.qzq{font-weight:700;font-size:15.5px;line-height:1.4;margin:6px 0 12px}
+.qzch{display:grid;gap:7px}.qzch button,.qzgo{all:unset;box-sizing:border-box;cursor:pointer;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:14px;line-height:1.35}
+.qzch button:active{background:color-mix(in srgb,var(--accent) 14%,var(--bg))}
+.qzgo{display:block;text-align:center;font-weight:700;background:var(--accent);border-color:var(--accent);color:#fff;margin-top:10px}
+.qzlv{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px}.qzlv button{all:unset;cursor:pointer;font-size:12.5px;padding:6px 10px;border-radius:999px;border:1px solid var(--line)}
+.qzlv button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.qzmiss{border-top:1px solid var(--line);padding:10px 0 2px;font-size:13.5px;line-height:1.4}.qzmiss b{display:block;margin-bottom:3px}
+.qzmiss .r{color:var(--accent);font-weight:700}.qzbar{height:5px;border-radius:9px;background:var(--line);margin:4px 0 2px;overflow:hidden}.qzbar i{display:block;height:100%;background:var(--accent)}
+</style>
+<script>
+'use strict';
+(() => {
+  const BANK = /*QUIZ_BANK*/[{"n":1,"title":"Log after every call","why":"So the system knows who's been called and sets the next follow-up.","shapes":[{"way":"next","q":"You call {name} in {suburb}. No answer. What now?","a":"Tell the agent: called {name}, no answer","wrong":["Try again tomorrow without logging","Only log it if they pick up next time","Text them from your own phone"]},{"way":"tf","true":"Every call gets logged, even when nobody answers.","false":"You only need to log calls where the customer picks up."},{"way":"mistake","q":"{rep} rang {name}, {name2} and {name3}. Nobody answered, so {rep} logged nothing.","a":"The no-answer calls weren't logged","wrong":["Called too many people","Should have emailed","Nothing"]},{"way":"why","q":"Why log every single call?","a":"So the system knows who's been called and sets the next follow-up","wrong":["To fill time","Dript pays per log","So the customer gets a text"]},{"way":"order","steps":["Dial {name}","Talk or no answer","Log the outcome in the chat box","Dial the next number"]}]},{"n":2,"title":"Log straight away, not later","why":"Details are fresh and nothing gets forgotten or mixed up.","shapes":[{"way":"next","q":"You've just finished a great call with {name} and the next number is ready. What do you do?","a":"Log {name}'s call, then dial","wrong":["Dial while you're on a roll","Log everything at lunch","Ask {rep} to log it"]},{"way":"tf","true":"Each call should be logged before you dial the next number.","false":"It's fine to log all of today's calls together at the end of the day."},{"way":"mistake","q":"{rep} made 10 calls this morning and planned to log them all after lunch.","a":"Each call should be logged straight after, before details are forgotten","wrong":["Too many calls","Should call in the afternoon","Nothing"]},{"way":"why","q":"Why log before dialling the next number?","a":"Details are fresh and nothing gets forgotten or mixed up","wrong":["Logging in bulk is faster","The tool needs a break","It doesn't matter"]},{"way":"next","q":"At 5 pm you see two calls from this morning aren't logged. What now?","a":"Log them now with what you remember, and log straight after each call tomorrow","wrong":["Leave them, it's too late","Call them again to check","Delete them from the list"]}]},{"n":3,"title":"What a good log says","why":"Who you called, what happened and what's next, so whoever picks it up knows what to do and when.","shapes":[{"way":"next","q":"{name} says call back {day} after 4. What do you tell the agent?","a":"\"Called {name}, asked for a call back {day} after 4\"","wrong":["\"Called\"","\"Interested\"","Nothing until {day}"]},{"way":"tf","true":"A good log says who you called, what happened and what's next.","false":"Just writing 'called' is enough."},{"way":"mistake","q":"{rep} logs \"talked to someone, went ok.\"","a":"Who it was, what happened and the next step are missing","wrong":["The call's length","The weather","Nothing"]},{"way":"why","q":"Why include the next step in a log?","a":"So whoever picks it up knows what to do and when","wrong":["To make logs longer","Dript requires 50 words","It's not needed"]},{"way":"next","q":"{name} isn't interested. What do you log?","a":"\"Called {name}, not interested\", with the reason if given","wrong":["Nothing, they said no","Remove them from the list","\"Call again tomorrow\""]}]},{"n":4,"title":"No-answer calls count","why":"So nobody else rings them again too soon and the follow-up gets set.","shapes":[{"way":"next","q":"Third try to {name}, still no answer. What now?","a":"Log it as no answer so the system knows it's the third try","wrong":["Give up and don't log","Ring five more times now","Mark them booked"]},{"way":"tf","true":"A no-answer call is still a call and gets logged.","false":"No-answer calls don't count, so there's nothing to log."},{"way":"mistake","q":"{rep} says \"I called heaps today\", but the system shows one call.","a":"{rep} didn't log the no-answer and short calls","wrong":["The system deleted them","Calls only count if booked","Nothing"]},{"way":"why","q":"Why log a call nobody answered?","a":"So nobody else rings them again too soon and the follow-up gets set","wrong":["It makes your numbers look bigger","Dript pays per call","It doesn't matter"]},{"way":"next","q":"You leave a voicemail for {name}. Do you log it?","a":"Yes: called {name}, no answer, left voicemail","wrong":["No, they didn't answer","Only if they call back","Only on Fridays"]}]},{"n":5,"title":"What happens when a call isn't logged","why":"To see who's doing the work, coach them, and keep follow-ups on track.","shapes":[{"way":"next","q":"{name} has no calls logged, but {rep} says they rang yesterday. What's likely?","a":"Someone may ring them twice, or not at all, because the system thinks nobody called","wrong":["The system logged it anyway","The customer will call us","Nothing"]},{"way":"tf","true":"If a call isn't logged, as far as the system knows it never happened.","false":"The system tracks calls automatically, so logging is optional."},{"way":"mistake","q":"{rep} booked {name} for a quote but didn't log it. Next day {rep2} cold-called {name} again.","a":"The booking wasn't logged, so {name} looked like an untouched lead","wrong":["{rep2} called too early","{name} shouldn't have answered","Nothing"]},{"way":"why","q":"Why does Young need every call logged?","a":"To see who's doing the work, coach them, and keep follow-ups on track","wrong":["To check phone bills","To count minutes","No reason"]},{"way":"next","q":"{name} rings back upset that two people from Dript called today. What probably happened?","a":"Someone didn't log their call","wrong":["The customer is confused","The tool broke","Nothing went wrong"]}]},{"n":6,"title":"Speed to first contact","why":"They're keen now and may call another company if we wait.","shapes":[{"way":"next","q":"New lead {name} in {suburb} comes in at {time}. When do you call?","a":"As soon as you can, today","wrong":["Tomorrow","Next week","When they email again"]},{"way":"tf","true":"The faster we call a new lead, the more likely they book.","false":"A new lead can wait a day or two before the first call."},{"way":"mistake","q":"{name} enquired Monday. {rep} called Thursday and {name} had booked someone else.","a":"The call came too late","wrong":["{rep} was too friendly","Should have texted","Nothing"]},{"way":"why","q":"Why call new leads fast?","a":"They're keen now and may call another company if we wait","wrong":["It saves petrol","The list gets too long","It doesn't matter"]},{"way":"order","steps":["Lead comes in","Call quickly","Log the call","Book the quote visit"]}]},{"n":7,"title":"Speed of the quote","why":"A quote that waits lets the customer cool off or call someone else.","shapes":[{"way":"next","q":"You finish a site visit in {suburb} but couldn't price it on the spot. When does the quote go out?","a":"From the car, on the way to the next visit","wrong":["Next week","When the customer chases it","End of month"]},{"way":"tf","true":"A quote sent the same day is more likely to win the job.","false":"Waiting a few days before quoting makes customers keener."},{"way":"mistake","q":"{rep} did a site visit Tuesday and the quote went out Friday. {name} had gone with someone else.","a":"The quote went out too slowly","wrong":["The price was too low","Shouldn't visit on Tuesdays","Nothing"]},{"way":"why","q":"Why do quotes go out from the car between visits?","a":"A quote that waits lets the customer cool off or call someone else","wrong":["To save paper","The office is closed","Just a habit"]},{"way":"next","q":"{name} wants a price at the door and you can work it out. What do you do?","a":"Give the price and try to close it there","wrong":["Say you'll email it next week","Tell them to call the office","Leave a flyer"]}]},{"n":8,"title":"What to get when booking a quote","why":"So the quoter arrives ready and prices it right first time.","shapes":[{"way":"next","q":"{name} says yes to a quote visit. What do you get?","a":"Address, time, services they want and anything tricky","wrong":["Just their name","Their birthday","Their bank details"]},{"way":"tf","true":"When booking, note access issues, heights, pets or tank water.","false":"A name and phone number is all you need to book a quote."},{"way":"mistake","q":"{rep} books {name} for {time} with name and phone number only.","a":"The address, services wanted and anything tricky like access or height are missing","wrong":["Their age","Their job","Nothing"]},{"way":"why","q":"Why note steep roofs or dogs when booking?","a":"So the quoter arrives ready and prices it right first time","wrong":["For fun","To put them off","It's not needed"]},{"way":"next","q":"{name} mentions they're on tank water. What do you do?","a":"Note it in the booking so the team plans for it","wrong":["Ignore it","Cancel the booking","Tell them we can't help"]}]},{"n":9,"title":"How to open a call","why":"People relax and listen when they know who's calling and why.","shapes":[{"way":"next","q":"{name} answers. What do you say first?","a":"Your name, that you're from Dript, and why you're calling","wrong":["Jump to the price","Ask if they own the house","Ask for their email"]},{"way":"tf","true":"Open every call with your name, Dript and why you're calling.","false":"Start with the price so you don't waste their time."},{"way":"mistake","q":"{rep} opened with \"Do you want your roof cleaned or not?\"","a":"No name, no Dript, no reason, and it was blunt","wrong":["Too polite","Too long","Nothing"]},{"way":"why","q":"Why say your name and Dript first?","a":"People relax and listen when they know who's calling and why","wrong":["It fills time","It's only a formality","It doesn't matter"]},{"way":"next","q":"You redial {name} after the line cut out. What do you say?","a":"\"Hi, it's me from Dript again, I think we got cut off\"","wrong":["Jump back to the price","Hang up","Pretend it's a new call"]}]},{"n":10,"title":"Tone on the phone","why":"Customers book people they trust to be at their home.","shapes":[{"way":"next","q":"{name} sounds busy and a bit short with you. What do you do?","a":"Stay warm, ask for a better time, and log the call back","wrong":["Be short back","Hang up","Push harder"]},{"way":"tf","true":"Customers book people they feel are kind and will look after their home.","false":"Being short and to the point makes customers trust you more."},{"way":"mistake","q":"{rep} was nervous, rushed the call and sounded cold. {name} said no.","a":"Nerves made the call blunt; slowing down and being kind would help","wrong":["{rep} talked too slowly","{name} was wrong","Nothing"]},{"way":"why","q":"Why does being kind on the phone matter so much?","a":"Customers book people they trust to be at their home","wrong":["It makes calls longer","It lowers the price","It doesn't"]},{"way":"next","q":"You're nervous before a call. What helps most?","a":"Slow down and focus on helping the person, not the sale","wrong":["Skip the call","Read your script fast","Call later and don't log"]}]},{"n":11,"title":"What the call tool does for you","why":"So reps call and log fast and the systems update themselves.","shapes":[{"way":"next","q":"You booked {name}. Do you open HighLevel or ServiceM8?","a":"No: tell the agent in the chat box and it updates them","wrong":["Yes, update both by hand","Only ServiceM8","Ask the office"]},{"way":"tf","true":"The agent updates HighLevel and ServiceM8 from what you type in the chat box.","false":"Reps update HighLevel and ServiceM8 themselves after each call."},{"way":"mistake","q":"{rep} made calls but typed nothing in the chat box, so HighLevel and ServiceM8 weren't updated.","a":"Nothing was typed, so the agent had nothing to update","wrong":["The agent was broken","HighLevel was down","Nothing"]},{"way":"why","q":"Why does the call tool exist?","a":"So reps call and log fast and the systems update themselves","wrong":["To replace the phone","To check spelling","No reason"]},{"way":"order","steps":["Call the customer","Log the call in the chat box","The agent updates HighLevel and ServiceM8","The follow-up gets set"]}]},{"n":12,"title":"Small jobs build the skill","why":"Each sale builds the skill bigger jobs need.","shapes":[{"way":"next","q":"The quoting tool shows a $1,000 house and a $6,000 house nearby. Which do you go for?","a":"Both: every sale builds your skill","wrong":["Only the $6,000","Neither","Wait for bigger ones"]},{"way":"tf","true":"Selling lots of smaller jobs builds the skill to close big ones.","false":"It's smarter to only chase the biggest houses."},{"way":"mistake","q":"{rep} skipped five $1,000 jobs hunting one $6,000 house and closed none.","a":"Chasing only big jobs skipped the practice and the sales","wrong":["Should have charged more","Big houses are bad","Nothing"]},{"way":"why","q":"Why sell lots of $1,000 jobs instead of waiting for one $6,000 house?","a":"Each sale builds the skill bigger jobs need","wrong":["Small jobs pay more commission","Big houses never book","The tool won't quote big jobs"]},{"way":"next","q":"You closed one big job this week. What now?","a":"Keep calling and booking every job, big or small","wrong":["Stop for the week","Only call big houses now","Raise all prices"]}]}]/*END_QUIZ_BANK*/;
+  const WAYS = { 1: ['next', 'tf'], 2: ['mistake', 'order'], 3: ['why'] };
+  const LNAME = { 1: 'What next and True or false', 2: 'Spot the mistake and Put in order', 3: 'Why it matters' };
+  const N = 5, MAXLOG = 3;
+  const NAMES = ['Karen', 'Mark', 'Priya', 'Graham', 'Leanne', 'Steve', 'Mei', 'Darren', 'Fiona', 'Raj', 'Helen', 'Craig', 'Tania', 'Paul', 'Anh', 'Bev', 'Nathan', 'Sophie', 'Glenn', 'Rosa', 'Ian', 'Deb', 'Marco', 'Julie'];
+  const REPS = ['Sam', 'Jordan', 'Alex', 'Riley', 'Casey', 'Mia', 'Josh', 'Ella', 'Toby', 'Lara'];
+  const SUBURBS = ['Ashgrove', 'Kedron', 'Wavell Heights', 'Bardon', 'Stafford', 'Chermside', 'Everton Park', 'Nundah', 'Clayfield', 'Mitchelton', 'Gaythorne', 'Alderley', 'Wilston', 'Grange', 'Carina', 'Holland Park', 'Tarragindi', 'Camp Hill', 'Enoggera', 'Sherwood'];
+  const TIMES = ['8:40am', '9:15am', '10:05am', '11:40am', '12:20pm', '1:50pm', '2:35pm', '3:10pm', '4:30pm'];
+  const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const sec = document.getElementById('qz'), body = document.getElementById('qzbody');
+  const on = () => !!(page && page.rep && page.quiz) && !POPPED;
+  const key = () => 'dript_quiz_' + page.rep.id;
+  // Their progress: the newer of this phone's copy and the office computer's (page.quiz).
+  function state() {
+    const loc = load(key(), { level: 1, done: false, last: {}, used: [] }), srv = page.quiz || {};
+    const last = Object.assign({}, srv.last || {});
+    for (const l in loc.last || {}) if (!last[l] || String(loc.last[l].at) > String(last[l].at)) last[l] = loc.last[l];
+    return { level: Math.max(loc.level || 1, srv.level || 1), done: !!(loc.done || srv.done), last, used: loc.used || [] };
+  }
+  const shapes = (level) => BANK.flatMap((idea) => idea.shapes.map((s, i) => ({ s, idea, id: idea.n + '-' + (i + 1) }))).filter((x) => WAYS[level].includes(x.s.way));
+  // Five questions: never one from the last try at this level, the ideas missed last time first (asked another way),
+  // two or three about logging (ideas 1 to 5), no idea twice.
+  function pick(level, st) {
+    const prev = st.last[level] || { shapes: [], missed: [] };
+    const pool = shuffle(shapes(level).filter((x) => !prev.shapes.includes(x.id)));
+    const out = [], ideas = new Set(), log = () => out.filter((x) => x.idea.n <= 5).length;
+    const take = (x) => { if (out.length >= N || ideas.has(x.idea.n) || (x.idea.n <= 5 && log() >= MAXLOG)) return; out.push(x); ideas.add(x.idea.n); };
+    pool.filter((x) => (prev.missed || []).includes(x.idea.n)).forEach(take);
+    pool.filter((x) => x.idea.n <= 5).forEach((x) => { if (log() < 2) take(x); });
+    pool.forEach(take);
+    if (out.length < N) shuffle(shapes(level)).forEach((x) => { if (out.length < N && !ideas.has(x.idea.n)) { out.push(x); ideas.add(x.idea.n); } });
+    return shuffle(out);
+  }
+  // Fresh names, suburbs and times each try (none from the last try).
+  function slots(used) {
+    const fresh = (list, n) => { const ok = shuffle(list.filter((x) => !used.includes(x))); return (ok.length >= n ? ok : shuffle(list)).slice(0, n); };
+    const [name, name2, name3] = fresh(NAMES, 3), [rep, rep2] = fresh(REPS, 2);
+    return { name, name2, name3, rep, rep2, suburb: fresh(SUBURBS, 1)[0], time: rnd(TIMES), day: rnd(DAYS) };
+  }
+  const fill = (t, v) => String(t).replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
+  function build(x, v) {
+    const s = x.s;
+    if (s.way === 'tf') { const truth = Math.random() < 0.5; return { q: 'True or false: "' + fill(truth ? s.true : s.false, v) + '"', choices: ['True', 'False'], right: truth ? 'True' : 'False' }; }
+    if (s.way === 'order') {
+      const steps = s.steps.map((t) => fill(t, v)), right = steps.join(' → '), wrong = new Set();
+      while (wrong.size < 3) { const p = shuffle(steps).join(' → '); if (p !== right) wrong.add(p); }
+      return { q: 'Put these in the right order.', choices: shuffle([right, ...wrong]), right };
+    }
+    const right = fill(s.a, v);
+    return { q: fill(s.q, v) + (s.way === 'mistake' ? ' What went wrong?' : ''), choices: shuffle([right, ...s.wrong.map((w) => fill(w, v))]), right };
+  }
+  let run = null, chosen = 0;
+  function head(st) {
+    document.getElementById('qzlvl').textContent = st.done ? 'All 3 levels done' : 'Level ' + st.level + ' of 3';
+  }
+  function home() {
+    const st = state(); head(st);
+    if (!chosen || chosen > st.level) chosen = st.level;
+    const reached = st.done ? 3 : st.level;
+    body.innerHTML = '<div class="qzcard"><p>Five quick questions on how we log calls and look after customers. Get all 5 right to move up a level. Take it any time; nothing is locked.</p>'
+      + (reached > 1 ? '<div class="qzsm">Pick a level</div><div class="qzlv">' + [1, 2, 3].filter((l) => l <= reached).map((l) => '<button data-l="' + l + '" class="' + (l === chosen ? 'on' : '') + '">Level ' + l + '</button>').join('') + '</div>' : '')
+      + '<div class="qzsm">Level ' + chosen + ': ' + LNAME[chosen] + '</div><div class="qzbar"><i style="width:' + ((st.done ? 3 : st.level - 1) / 3 * 100) + '%"></i></div>'
+      + '<button class="qzgo" id="qzstart">Start</button></div>';
+    body.querySelectorAll('[data-l]').forEach((b) => b.onclick = () => { chosen = +b.dataset.l; home(); });
+    document.getElementById('qzstart').onclick = start;
+  }
+  function start() {
+    const st = state(), v = slots(st.used);
+    run = { level: chosen, v, i: 0, qs: pick(chosen, st).map((x) => Object.assign({ x }, build(x, v))), t: Date.now() };
+    ask();
+  }
+  function ask() {
+    const q = run.qs[run.i];
+    body.innerHTML = '<div class="qzcard"><div class="qzsm">Level ' + run.level + ' · Question ' + (run.i + 1) + ' of ' + N + '</div><div class="qzq">' + esc(q.q) + '</div><div class="qzch">'
+      + q.choices.map((c, i) => '<button data-i="' + i + '">' + esc(c) + '</button>').join('') + '</div></div>';
+    body.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => {
+      q.picked = q.choices[+b.dataset.i]; q.ok = q.picked === q.right; q.secs = Math.round((Date.now() - run.t) / 1000); run.t = Date.now();
+      run.i += 1; if (run.i < run.qs.length) ask(); else finish();
+    });
+    sec.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  function finish() {
+    const score = run.qs.filter((q) => q.ok).length, passed = score === run.qs.length;
+    const missed = [...new Set(run.qs.filter((q) => !q.ok).map((q) => q.x.idea.n))];
+    // This phone's copy first, so the next try is right even before the office computer catches up.
+    const st = state(), loc = load(key(), { level: 1, done: false, last: {}, used: [] });
+    loc.last = Object.assign({}, st.last, { [run.level]: { at: new Date().toISOString(), shapes: run.qs.map((q) => q.x.id), missed } });
+    loc.used = [run.v.name, run.v.name2, run.v.name3, run.v.rep, run.v.rep2, run.v.suburb];
+    const before = st.level;
+    loc.level = Math.max(st.level, passed ? Math.min(3, run.level + 1) : 1); loc.done = st.done || (passed && run.level === 3);
+    save(key(), loc);
+    const req = { kind: 'quiz', level: run.level, score, total: run.qs.length, questions: run.qs.map((q) => ({ id: q.x.id, idea: q.x.idea.n, way: q.x.s.way, ok: q.ok, secs: q.secs, q: q.q, picked: q.picked, right: q.right })) };
+    const edit = { id: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), key: '__widget:' + page.rep.id, at: new Date().toISOString(), note: JSON.stringify(req) };
+    const go = (n) => fetch(AGENT_URL, { method: 'POST', keepalive: true, body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit }) }).catch(() => { if (n < 3) setTimeout(() => go(n + 1), 8000); });
+    go(0);
+    const lvl = run.level;
+    let msg;
+    if (passed && lvl === 3) msg = '<p><b>5 out of 5. That\'s all three levels done.</b></p><p class="qzsm">Come back any time to keep it sharp.</p>';
+    else if (passed) msg = '<p><b>5 out of 5. ' + (loc.level > before ? 'You\'re up to Level ' + loc.level + '.' : 'Nice work.') + '</b></p><p class="qzsm">Level ' + (lvl + 1) + ' is ' + LNAME[lvl + 1] + '.</p>';
+    else msg = '<p><b>' + score + ' out of 5.</b> All 5 right moves you up. Here\'s what to remember:</p>'
+      + run.qs.filter((q) => !q.ok).map((q) => '<div class="qzmiss"><b>' + esc(q.q) + '</b>Right answer: <span class="r">' + esc(q.right) + '</span><br><span class="qzsm">Why it matters: ' + esc(q.x.idea.why) + '</span></div>').join('');
+    chosen = passed && lvl < 3 ? lvl + 1 : lvl;
+    run = null;
+    body.innerHTML = '<div class="qzcard">' + msg + '<button class="qzgo" id="qzagain">' + (passed ? (lvl < 3 ? 'Start Level ' + (lvl + 1) : 'Go again') : 'Try again with new questions') + '</button><button class="qzgo" id="qzhome" style="background:none;color:var(--accent);border-color:var(--line)">Done</button></div>';
+    head(state());
+    document.getElementById('qzagain').onclick = start;
+    document.getElementById('qzhome').onclick = home;
+  }
+  window.qzDraw = () => {
+    const show = on() && BANK.length > 0;
+    sec.hidden = !show; document.body.classList.toggle('hasqz', show);
+    if (show && !run) home();
+  };
+  window.qzDraw();
+  const r0 = window.render; // redraw when the page data arrives
+  if (typeof r0 === 'function') window.render = function () { const out = r0.apply(this, arguments); window.qzDraw(); return out; };
+})();
+</script>
 </body>
 </html>
