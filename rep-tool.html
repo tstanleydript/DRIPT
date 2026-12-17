@@ -637,6 +637,7 @@ $('#crew').addEventListener('input', () => { clearTimeout(ft); clearTimeout(gt);
 // ---------- sending ----------
 function sentList() { return load(K.sent, []); }
 async function sendReq(req) {
+  if (window.cpAction) window.cpAction(req);
   const id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const edit = { id, key: '__widget:' + page.rep.id, at: new Date().toISOString(), note: JSON.stringify(req) };
   const res = await fetch(AGENT_URL, { method: 'POST', body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit }) });
@@ -860,9 +861,21 @@ setInterval(() => { if (document.visibilityState === 'visible' && !document.quer
     <div class="cltop"><input id="clq" placeholder="Search name, phone or suburb" autocomplete="off"><button id="clonly" title="Hide the free times so this window is just the call list">Call list only</button></div>
     <div class="clview"><button data-view="new">🔥 New leads <b id="nlcount"></b><small>Needs a quote</small></button><button data-view="tom">Previous Quotes<small>Need to be re-activated and closed</small><span id="clowner" hidden></span></button></div>
     <div class="cltabs"></div>
+    <div id="cpbanner" hidden></div>
     <div id="cllist"></div>
   </div>
 </section>
+<div id="cpbg" hidden><div id="cpbox" role="dialog" aria-labelledby="cpq">
+  <div id="cpq" class="cpq"></div><div id="cpsub" class="cpsub"></div>
+  <div class="cpout">
+    <button data-o="na">No answer</button><button data-o="vm">Left a voicemail</button>
+    <button data-o="cb">Spoke, call back</button><button data-o="ni">Spoke, not interested</button>
+    <button data-o="qb">Quote booked</button><button data-o="wn">Wrong number</button>
+  </div>
+  <div id="cpmore" hidden></div>
+  <input id="cpnote" maxlength="140" placeholder="Add a note (optional)" autocomplete="off">
+  <div class="cpfoot"><span id="cpcount"></span><button id="cpskip">Skip for now</button></div>
+</div></div>
 <style>
 #cl{max-width:640px;margin:0 auto;padding:0 18px 110px}
 body.hascl main{padding-bottom:10px}
@@ -910,6 +923,23 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
 .clnote{width:100%;box-sizing:border-box;min-height:58px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
 .clsave{all:unset;cursor:pointer;display:block;text-align:center;margin-top:8px;padding:10px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700}
 .clempty{color:var(--muted);font-size:13px;padding:14px 4px}
+#cpbanner{margin:8px 0 10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));font-size:13px}
+#cpbanner .cpn{color:var(--muted);font-size:12px}#cpbanner b{color:var(--ink)}
+#cpbanner button{all:unset;cursor:pointer;display:inline-block;margin:6px 6px 0 0;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:12.5px;font-weight:600}
+#cpbg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
+#cpbg[hidden]{display:none}
+#cpbox{width:min(440px,100%);box-sizing:border-box;background:var(--card);color:var(--ink);border-radius:18px 18px 0 0;padding:18px 16px 16px;box-shadow:0 -8px 30px rgba(0,0,0,.2)}
+@media (min-width:700px){#cpbg{align-items:center}#cpbox{border-radius:18px}}
+.cpq{font-size:18px;font-weight:700}.cpsub{color:var(--muted);font-size:12.5px;margin:2px 0 12px}
+.cpout{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cpout button{all:unset;cursor:pointer;text-align:center;font-size:14px;font-weight:600;padding:12px 6px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg)}
+.cpout button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+#cpmore{margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px}
+#cpmore input{padding:8px 9px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+#cpmore .cpgo{all:unset;cursor:pointer;padding:8px 14px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700}
+#cpnote{width:100%;box-sizing:border-box;margin-top:12px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+.cpfoot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:12px;color:var(--muted)}
+#cpskip{all:unset;cursor:pointer;font-size:12.5px;color:var(--muted);text-decoration:underline}
 </style>
 <script>
 'use strict';
@@ -1019,6 +1049,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
     })().finally(() => { flushing = null; draw(); });
   }
   function send(e) {
+    if (window.cpAction) window.cpAction({ kind: 'call', key: e.key });
     e.id = 'e' + Date.now() + Math.random().toString(36).slice(2, 7); e.at = new Date().toISOString();
     applyLocal(e); outbox.push(e); save(CK.out, outbox); save(CK.data, data); flush(); draw();
   }
@@ -1056,6 +1087,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
   }
 
   function draw() {
+    setTimeout(cpCheck, 0); // the call-logging prompt watches which contact is open
     const sec = $('#cl');
     if (POPPED || ((!data || !leads().length) && !newL().length) || !load(K.code, '')) { sec.hidden = true; document.body.classList.remove('hascl'); return; }
     sec.hidden = false; document.body.classList.add('hascl');
@@ -1149,6 +1181,138 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
     l.log = [{ at: new Date().toISOString(), outcome: req.kind === 'noanswer' ? 'no-answer' : req.kind === 'dnc' ? 'dnc' : 'note', by: 'you' }].concat(l.log || []);
     save(CK.data, data); draw();
   };
+  // ---------- Call-logging prompt (Tim, 2026-12-17): only for reps with page.rep.callPrompt (Will). ----------
+  // A contact counts once it's opened (scrolling past never does). When he moves off it (another name, closes it,
+  // changes list or tab) after tapping Call or 20+ seconds on it, and nothing was logged on it since it opened, this
+  // asks what happened. Calls in progress aren't interrupted: it only asks on a tap inside the page. Skipped ones wait
+  // on a list above the call list. Each opened contact sends one small record to the office (kind 'cpstat').
+  const CPK = 'dript_cp_state';
+  const CP_MIN_MS = 20000;
+  const cpOn = () => !!(page && page.rep && page.rep.callPrompt) && !POPPED;
+  const cpDg = (x) => String(x || '').replace(/\D/g, '').replace(/^61/, '0');
+  const cpId = (x) => x.ghlId || (cpDg(x.phone).length >= 8 ? cpDg(x.phone) : '') || String(x.name || x.key || '').trim().toLowerCase();
+  const cpFirst = (n) => firstOf(n) || String(n || '').trim().split(/\s+/)[0] || 'them';
+  let cp = null, cpAsking = null, cpPick = null;
+  function cpState() { const st = load(CPK, null); return st && st.day === tk() ? st : { day: tk(), logged: [], skipped: [] }; }
+  function cpMatch(p, req) {
+    return !!((req.key && req.key === p.key) || (req.ghlId && p.ghlId && req.ghlId === p.ghlId)
+      || (req.phone && cpDg(req.phone).length >= 8 && cpDg(req.phone) === cpDg(p.phone))
+      || (req.name && p.name && String(req.name).trim().toLowerCase() === String(p.name).trim().toLowerCase()));
+  }
+  function cpLogged(p) { const st = cpState(), id = cpId(p); if (!st.logged.includes(id)) st.logged.push(id); st.skipped = st.skipped.filter((x) => !cpMatch(x, p)); save(CPK, st); cpBanner(); }
+  function cpPerson(key) {
+    if (!key) return null;
+    if (key.startsWith('nl:')) { const n = newL().find((x) => 'nl:' + x.id === key); return n && { key, name: n.name, ghlId: n.ghlId || null, phone: n.phone || '', email: n.email || '', address: n.address || '', isNew: true }; }
+    const l = leads().find((x) => x.key === key); return l && { key, name: l.name, ghlId: l.ghlId || null, phone: l.phone || '', email: l.email || '', address: l.address || '', isNew: false };
+  }
+  function cpStat(p, extra) {
+    const req = Object.assign({ kind: 'cpstat', key: p.key, name: p.name, ghlId: p.ghlId, list: p.isNew ? 'new' : 'tom', callTapped: !!p.callAt,
+      loggedBefore: !!p.logged, shown: false, outcome: null, skipped: false, later: false, secs: p.openedAt ? Math.round((Date.now() - p.openedAt) / 1000) : null }, extra || {});
+    const edit = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), key: '__widget:' + page.rep.id, at: new Date().toISOString(), note: JSON.stringify(req) };
+    const go = (n) => fetch(AGENT_URL, { method: 'POST', keepalive: true, body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit }) }).catch(() => { if (n < 2) setTimeout(() => go(n + 1), 8000); });
+    go(0);
+  }
+  window.cpAction = (req) => {
+    if (!cpOn() || !req || ['cpstat', 'ping', 'avail', 'spam'].includes(req.kind)) return;
+    if (cp && cpMatch(cp, req)) { cp.logged = true; cpLogged(cp); return; }
+    const st = cpState(), hit = st.skipped.find((x) => cpMatch(x, req));
+    if (hit) { cpLogged(hit); cpStat(hit, { later: true, outcome: 'logged-another-way' }); return; }
+    if (['log', 'noanswer', 'dnc', 'quote', 'job', 'online', 'call'].includes(req.kind)) cpLogged(req.key ? (cpPerson(req.key) || req) : req);
+  };
+  function cpCheck() {
+    if (!cpOn()) return;
+    if (cp && openKey !== cp.key) { const left = cp; cp = null; cpLeave(left); }
+    if (!cp && openKey && !cpAsking) { const p = cpPerson(openKey); if (p) cp = Object.assign(p, { openedAt: Date.now(), callAt: 0, logged: false }); }
+    cpBanner();
+  }
+  const cpDue = (p) => !p.logged && (p.callAt || Date.now() - p.openedAt >= CP_MIN_MS);
+  function cpLeave(p) {
+    if (!cpDue(p)) { cpStat(p); return; }
+    if (cpAsking) { cpSkip(p, false); return; } // already asking about someone: this one waits on the list
+    cpAsk(p);
+  }
+  function cpAsk(p, later) {
+    cpAsking = Object.assign({}, p, { later: !!later }); cpPick = null;
+    $('#cpq').textContent = 'What happened with ' + cpFirst(p.name) + '?';
+    $('#cpsub').textContent = [p.name, String(p.address || '').split(',').slice(0, 2).join(',').trim()].filter(Boolean).join(' · ');
+    $('#cpnote').value = ''; $('#cpmore').hidden = true; $('#cpmore').innerHTML = '';
+    document.querySelectorAll('#cpbox .cpout button').forEach((b) => b.classList.remove('on'));
+    $('#cpcount').textContent = 'Calls logged today: ' + cpState().logged.length;
+    $('#cpbg').hidden = false;
+  }
+  function cpClose() { $('#cpbg').hidden = true; cpAsking = null; cpPick = null; cpBanner(); setTimeout(cpCheck, 0); }
+  function cpSkip(p, shown) {
+    const st = cpState();
+    if (!st.skipped.some((x) => cpMatch(x, p))) st.skipped.push({ key: p.key, name: p.name, ghlId: p.ghlId, phone: p.phone, email: p.email, address: p.address, isNew: p.isNew, callAt: p.callAt || 0, at: new Date().toISOString() });
+    save(CPK, st);
+    if (!p.later) cpStat(p, { shown: !!shown, skipped: !!shown, queued: !shown });
+    cpBanner();
+  }
+  const addDays = (n) => addD(tk(), n);
+  function cpMore(o) {
+    const m = $('#cpmore'); m.hidden = false;
+    m.innerHTML = o === 'cb'
+      ? '<label>Call back <input type="date" id="cpday" min="' + tk() + '" value="' + addDays(1) + '"></label><input type="time" id="cptime" value="10:00" step="900"><button class="cpgo" data-go="1">Save</button>'
+      : '<label>Quote on <input type="date" id="cpday" min="' + tk() + '" value="' + addDays(1) + '"></label><button class="cpgo" data-go="1">Book it</button>';
+  }
+  function cpSave(o) {
+    const p = cpAsking; if (!p) return;
+    const note = $('#cpnote').value.trim();
+    const dayV = $('#cpday') ? $('#cpday').value : '', timeV = $('#cptime') ? $('#cptime').value : '';
+    if ((o === 'cb' || o === 'qb') && !dayV) { toast('Pick the day first'); return; }
+    const OUTC = { na: 'no-answer', vm: 'voicemail', cb: 'call-back', ni: 'not-interested', qb: 'quote-booked', wn: 'wrong-number' };
+    cpLogged(p);
+    cpStat(p, { shown: true, outcome: OUTC[o], later: !!p.later, callbackOn: o === 'cb' ? dayV + (timeV ? ' ' + timeV : '') : undefined, quoteOn: o === 'qb' ? dayV : undefined, note: note || undefined });
+    const nice = (d) => day(d) + (d === tk() ? ' (today)' : '');
+    const words = { na: 'Called, no answer.', vm: 'Called, no answer. Left a voicemail.', cb: 'Spoke to them. Call back ' + nice(dayV) + (timeV ? ' at ' + timeV : '') + '.', ni: 'Spoke to them, not interested.', wn: 'Called, wrong number.' };
+    cpClose();
+    if (o === 'qb') { // the booking itself goes through the normal Quote form, filled in, so he checks the time and presses Send
+      const a = String(p.address || '').split(',');
+      openSheet('quote'); window.pick({ id: p.ghlId || (p.isNew ? null : p.key), name: p.name, phone: p.phone, email: p.email, street: (a[0] || '').trim(), suburb: (a[1] || '').replace(/\bQLD\b|\d{4}/g, '').trim() }, 'logged from a call');
+      setDate(dayV); if (note) { const c = $('#crew'); if (c && !c.value) c.value = note; }
+      toast('Pick the time and press Send to book it'); return;
+    }
+    const text = words[o] + (note ? ' ' + note : '');
+    if (!p.isNew && leads().some((x) => x.key === p.key)) { // Tom's call list: a normal call-list log
+      const e = { key: p.key, outcome: { na: 'no-answer', vm: 'no-answer', cb: 'spoke', ni: 'not-interested', wn: 'note' }[o], note: o === 'na' ? note : text };
+      if (o === 'cb') { e.nextCall = dayV; if (timeV) e.nextTime = timeV; }
+      send(e);
+    } else if (o === 'na' && !note) {
+      if (window.clMarked) window.clMarked({ kind: 'noanswer', ghlId: p.ghlId, phone: p.phone });
+      sendQuiet({ kind: 'noanswer', name: p.name, ghlId: p.ghlId || undefined, phone: p.phone });
+    } else {
+      const context = ['Name: ' + p.name, p.phone && 'Phone: ' + p.phone, p.email && 'Email: ' + p.email, p.address && 'Address: ' + p.address].filter(Boolean).join('\n');
+      if (window.clMarked) window.clMarked({ kind: 'log', ghlId: p.ghlId, phone: p.phone });
+      sendQuiet({ kind: 'log', name: p.name, notes: text, context, ghlId: p.ghlId || undefined, phone: p.phone });
+    }
+    toast('Logged for ' + cpFirst(p.name) + ' ✓');
+  }
+  function cpBanner() {
+    const b = $('#cpbanner'); if (!b) return;
+    if (!cpOn()) { b.hidden = true; return; }
+    const st = cpState(), n = st.skipped.length;
+    b.hidden = false;
+    b.innerHTML = (n && !openKey ? '<div>' + n + ' call' + (n === 1 ? '' : 's') + ' still need' + (n === 1 ? 's' : '') + ' an outcome. Tap a name when you get a sec:</div>'
+      + st.skipped.map((x, i) => '<button data-cpi="' + i + '">' + esc(cpFirst(x.name)) + (x.name.includes(' ') ? ' ' + esc(x.name.split(' ').slice(1).join(' ').slice(0, 1)) + '.' : '') + '</button>').join('') : '')
+      + '<div class="cpn" style="' + (n && !openKey ? 'margin-top:8px' : '') + '">Calls logged today: <b>' + st.logged.length + '</b></div>';
+  }
+  if ($('#cpbanner')) {
+    $('#cpbanner').addEventListener('click', (ev) => { const t = ev.target.closest('button[data-cpi]'); if (!t || cpAsking) return; const x = cpState().skipped[+t.dataset.cpi]; if (x) cpAsk(Object.assign({}, x), true); });
+    $('#cpbox').addEventListener('click', (ev) => {
+      const t = ev.target.closest('button'); if (!t || !cpAsking) return;
+      if (t.id === 'cpskip') { const p = cpAsking; if (!p.later) cpSkip(p, true); cpClose(); return; }
+      if (t.dataset.go) { if (cpPick) cpSave(cpPick); return; }
+      const o = t.dataset.o; if (!o) return;
+      document.querySelectorAll('#cpbox .cpout button').forEach((b) => b.classList.toggle('on', b === t));
+      cpPick = o;
+      if (o === 'cb' || o === 'qb') { cpMore(o); return; }
+      cpSave(o);
+    });
+    // Call taps: the tel: link fires a click before the phone takes over.
+    $('#cl').addEventListener('click', (ev) => { const a = ev.target.closest('a.call'); if (!a || !cp) return; const card = a.closest('.cl'); if (card && card.dataset.key === cp.key) cp.callAt = Date.now(); }, true);
+    // Closing the page with a call that needs an outcome: it waits on the list for next time (no prompt on the way out).
+    window.addEventListener('pagehide', () => { if (cp && cpOn() && cpDue(cp)) { cpSkip(cp, false); cp = null; } });
+  }
   window.clUnpopped = () => { save(CK.only, false); draw(); };
   window.clPopped = () => { save(CK.open, true); save(CK.only, true); draw(); };
   if (POPPED) document.body.classList.add('popped');
