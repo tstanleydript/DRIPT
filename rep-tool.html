@@ -859,7 +859,7 @@ setInterval(() => { if (document.visibilityState === 'visible' && !document.quer
   <button id="clbar"><span class="clt">📞 Call list</span><span id="clcount"></span><span class="clchev">▾</span></button>
   <div id="clbody">
     <div class="cltop"><input id="clq" placeholder="Search name, phone or suburb" autocomplete="off"><button id="clonly" title="Hide the free times so this window is just the call list">Call list only</button></div>
-    <div class="clview"><button data-view="new">🔥 New leads <b id="nlcount"></b><small>Needs a quote</small></button><button data-view="tom">Previous Quotes<small>Need to be re-activated and closed</small><span id="clowner" hidden></span></button></div>
+    <div class="clview"><button data-view="fu"><span id="fulabel">📋 Follow-ups</span> <b id="fucount"></b><small id="fusub">Closes go to Tim</small></button><button data-view="new">🔥 New leads <b id="nlcount"></b><small>Needs a quote</small></button><button data-view="tom">Previous Quotes<small>Need to be re-activated and closed</small><span id="clowner" hidden></span></button></div>
     <div class="cltabs"></div>
     <div id="cpbanner" hidden></div>
     <div id="cllist"></div>
@@ -923,6 +923,14 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
 .clnote{width:100%;box-sizing:border-box;min-height:58px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
 .clsave{all:unset;cursor:pointer;display:block;text-align:center;margin-top:8px;padding:10px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700}
 .clempty{color:var(--muted);font-size:13px;padding:14px 4px}
+.fuchip{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--ink);margin-left:4px}
+.fuchip.hot{background:#fde7d9;color:#9a3412}.fuchip.ok{background:color-mix(in srgb,var(--gain) 18%,var(--card));color:var(--gain)}
+.fuq{margin:10px 0 4px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.fuq div{display:flex;justify-content:space-between;gap:10px;padding:7px 10px;font-size:13px;border-top:1px solid var(--line)}.fuq div:first-child{border-top:0}
+.fuq div span:last-child{font-weight:600;white-space:nowrap}.fuq .inc span:last-child{color:var(--muted);font-weight:500}
+.fuq .futot{background:color-mix(in srgb,var(--accent) 8%,var(--card));font-weight:800;font-size:14px}
+.fubig{display:block;font-size:15px;font-weight:700;margin:10px 0 2px}.fuline{font-size:13.5px;margin:3px 0}.fuline a{color:var(--accent);font-weight:700;text-decoration:none}
+.clact button.pass{background:#1f2937;border-color:#1f2937;color:#fff}.clact button.passed{opacity:.6;cursor:default}
 #cpbanner{margin:8px 0 10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));font-size:13px}
 #cpbanner .cpn{color:var(--muted);font-size:12px}#cpbanner b{color:var(--ink)}
 #cpbanner button{all:unset;cursor:pointer;display:inline-block;margin:6px 6px 0 0;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:12.5px;font-weight:600}
@@ -1001,6 +1009,46 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
       + '<div class="clinfo" style="font-size:11.5px">These open the tool with them filled in. You still check and press Send.</div></div>' : '';
     return '<div class="cl' + (on ? ' on' : '') + '" data-key="nl:' + esc(l.id) + '"><button class="clh"><span class="clm"><b>' + esc(l.name) + '</b>' + (sub ? ' <span style="color:var(--muted)">· ' + esc(sub) + '</span>' : '')
       + '<div class="s"><span class="age' + (mins > 180 ? ' old' : '') + '">' + esc(sinceTxt(l.at)) + '</span> · ' + esc(STAGE[l.stage] || l.stage) + '</div>' + (l.wants ? '<div class="s">' + esc(l.wants) + '</div>' : '') + '</span></button>' + x + '</div>';
+  }
+  // ---------- Follow-ups (Tim, 2026-12-18): a rep's own open quotes; each is a close, passed to Tim. Tim's login: the closes passed to him. ----------
+  const fuList = () => (page && (page.closes || page.followUps)) || [];
+  const fuOn = () => !!(page && (page.closes || (page.followUps && page.followUps.length)));
+  const money = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-AU');
+  const mob = (p) => { const d = String(p || '').replace(/\D/g, '').replace(/^61/, '0'); return d.length === 10 ? d.slice(0, 4) + ' ' + d.slice(4, 7) + ' ' + d.slice(7) : String(p || ''); };
+  const fuLines = (x) => '<div class="fuq">' + (x.items || []).map((i) => '<div class="' + (i.amount ? '' : 'inc') + '"><span>' + esc(i.name) + '</span><span>' + (i.amount ? money(i.amount) : 'Included') + '</span></div>').join('')
+    + '<div class="futot"><span>Total</span><span>' + money(x.total) + '</span></div></div>';
+  const subOf = (a) => String(a || '').split(',').slice(1).join(',').replace(/\bQLD\b|\d{4}/g, '').trim();
+  function fuRow(x) {
+    const key = 'fu:' + x.number, on = openKey === key, hot = /read it all|opened \d/i.test(x.status);
+    const passed = x.passedAt ? 'Passed to Tim ✓ ' + new Date(x.passedAt).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' }) : '';
+    const body = on ? '<div class="clx">'
+      + '<span class="fubig">' + esc(x.name) + '</span><div class="fuline">' + esc(x.address || 'No address') + '</div>'
+      + '<div class="fuline">' + (x.phone ? '<a href="tel:' + esc(String(x.phone).replace(/\s/g, '')) + '">' + esc(mob(x.phone)) + '</a>' : 'No mobile on the quote') + '</div>'
+      + fuLines(x)
+      + '<div class="clinfo">' + esc(x.number) + ' · sent ' + esc(x.sent ? new Date(x.sent).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'Australia/Brisbane' }) : '') + ' · ' + esc(x.status) + '</div>'
+      + '<div class="clact" style="margin-top:12px">' + (x.passedAt ? '<button class="passed" disabled>' + esc(passed) + '</button>' : '<button class="pass" data-pass="1">Pass call to Tim</button>')
+      + (x.phone ? '<a class="call" href="tel:' + esc(String(x.phone).replace(/\s/g, '')) + '">Call</a>' : '') + '<button data-na="1">Log a call</button></div>'
+      + '<div class="clinfo" style="font-size:11.5px">They\'ve had the quote, so this one is a close: pass it to Tim and he\'ll make the call.</div></div>' : '';
+    return '<div class="cl' + (on ? ' on' : '') + '" data-key="' + esc(key) + '"><button class="clh"><span class="clm"><b>' + esc(x.name) + '</b>' + (subOf(x.address) ? ' <span style="color:var(--muted)">· ' + esc(subOf(x.address)) + '</span>' : '')
+      + '<div class="s">' + (x.passedAt ? '<span class="fuchip ok">With Tim</span> ' : '<span class="fuchip' + (hot ? ' hot' : '') + '">' + esc(x.status) + '</span> ') + '</div></span><span class="clv">' + money(x.total) + '<small>' + esc(x.number) + '</small></span></button>' + body + '</div>';
+  }
+  function closeRow(x) {
+    const key = 'fu:' + x.number, on = openKey === key;
+    const who = String(x.rep || ''); const whoN = who ? who[0].toUpperCase() + who.slice(1) : '';
+    const body = on ? '<div class="clx">'
+      + '<span class="fubig">' + esc(x.name) + '</span><div class="fuline">' + esc(x.address || 'No address') + '</div>'
+      + '<div class="fuline">' + (x.phone ? '<a href="tel:' + esc(String(x.phone).replace(/\s/g, '')) + '">' + esc(mob(x.phone)) + '</a>' : 'No mobile on the quote') + '</div>'
+      + fuLines(x)
+      + '<div class="clinfo">' + esc(x.number) + ' · passed by ' + esc(whoN) + ' ' + esc(new Date(x.at).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Brisbane' })) + (x.status ? ' · ' + esc(x.status) : '') + '</div>'
+      + '<div class="clact" style="margin-top:12px">' + (x.phone ? '<a class="call" href="tel:' + esc(String(x.phone).replace(/\s/g, '')) + '">Call ' + esc(String(x.name).split(' ')[0]) + '</a>' : '') + '<button data-na="1">Log a call</button><button class="bk" data-passdone="1">Done</button></div></div>' : '';
+    return '<div class="cl' + (on ? ' on' : '') + '" data-key="' + esc(key) + '"><button class="clh"><span class="clm"><b>' + esc(x.name) + '</b>' + (subOf(x.address) ? ' <span style="color:var(--muted)">· ' + esc(subOf(x.address)) + '</span>' : '')
+      + '<div class="s"><span class="fuchip hot">From ' + esc(whoN) + '</span></div></span><span class="clv">' + money(x.total) + '<small>' + esc(x.number) + '</small></span></button>' + body + '</div>';
+  }
+  function fuSend(req) { // straight to the queue, like the call prompt's records (no "Your requests" row)
+    const edit = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), key: '__widget:' + page.rep.id, at: new Date().toISOString(), note: JSON.stringify(req) };
+    const go = (n) => fetch(AGENT_URL, { method: 'POST', keepalive: true, body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit }) }).then((r) => r.json()).then((o) => { if (!o.ok) throw new Error(o.error || 'not sent'); })
+      .catch(() => { if (n < 3) setTimeout(() => go(n + 1), 6000); else toast('Not sent. Check your signal and try again.'); });
+    go(0);
   }
   const leads = () => ((data && data.leads) || []).filter((l) => !String(l.key).startsWith('__') && l.list !== 'email');
   const temp = (l) => l.temp || l.autoTemp || '';
@@ -1089,17 +1137,33 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
   function draw() {
     setTimeout(cpCheck, 0); // the call-logging prompt watches which contact is open
     const sec = $('#cl');
-    if (POPPED || ((!data || !leads().length) && !newL().length) || !load(K.code, '')) { sec.hidden = true; document.body.classList.remove('hascl'); return; }
+    if (POPPED || ((!data || !leads().length) && !newL().length && !fuList().length) || !load(K.code, '')) { sec.hidden = true; document.body.classList.remove('hascl'); return; }
     sec.hidden = false; document.body.classList.add('hascl');
     sec.classList.add('open'); save(CK.open, true); // always open: the call list is the page now
     $('#clowner').textContent = (data && data.owner) || 'Tom';
     const hasTom = !!(data && leads().length); // logins without Tom's list (Phoenix) only get New leads
-    if (!hasTom) view = 'new';
-    $('.clview').style.gridTemplateColumns = hasTom ? '1fr 1fr' : '1fr';
+    const hasFu = fuOn(), hasNew = newL().length > 0 || hasTom;
+    if (view === 'tom' && !hasTom) view = 'new';
+    if (view === 'fu' && !hasFu) view = 'new';
+    if (view === 'new' && !hasNew && hasFu) view = 'fu';
+    document.querySelector('.clview [data-view="fu"]').style.display = hasFu ? '' : 'none';
+    document.querySelector('.clview [data-view="new"]').style.display = hasNew ? '' : 'none';
+    $('.clview').style.gridTemplateColumns = Array(Number(hasFu) + Number(hasNew) + Number(hasTom)).fill('1fr').join(' ') || '1fr';
+    const tim = !!(page && page.closes);
+    $('#fulabel').textContent = tim ? '📞 To close' : '📋 Follow-ups'; $('#fusub').textContent = tim ? 'Passed to you by the boys' : 'Closes go to Tim';
+    $('#fucount').textContent = fuList().filter((x) => tim || !x.passedAt).length || '';
     document.querySelector('.clview [data-view="tom"]').style.display = hasTom ? '' : 'none';
     $('#clbar .clt').textContent = hasTom ? '📞 Call list' : '🔥 New leads';
     document.querySelectorAll('.clview button').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
     $('#nlcount').textContent = newL().length || '';
+    if (view === 'fu') {
+      $('.cltabs').innerHTML = '';
+      const qf = $('#clq').value.trim().toLowerCase();
+      const rowsF = fuList().filter((x) => !qf || (x.name + ' ' + x.address + ' ' + x.phone + ' ' + x.number).toLowerCase().includes(qf));
+      $('#clcount').textContent = tim ? rowsF.length + ' to close' : rowsF.filter((x) => !x.passedAt).length + ' to follow up';
+      $('#cllist').innerHTML = rowsF.map(tim ? closeRow : fuRow).join('') || '<div class="clempty">' + (tim ? 'Nothing passed to you right now.' : 'No quotes waiting on a follow-up.') + '</div>';
+      return;
+    }
     if (view === 'new') {
       const q0 = $('#clq').value.trim().toLowerCase();
       $('#clcount').textContent = newL().length + ' new';
@@ -1141,6 +1205,16 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
       if (window.clMarked) window.clMarked({ kind: m.kind, ghlId: req.ghlId, phone: req.phone });
       draw(); toast((m.kind === 'sms' ? 'Text' : 'Email') + ' to ' + ml.name + ' is on its way from GHL ✓');
       sendQuiet(req); return;
+    }
+    if (key.startsWith('fu:')) {
+      const x = fuList().find((y) => 'fu:' + y.number === key); if (!x) return;
+      if (t.classList.contains('clh')) { openKey = openKey === key ? null : key; draw(); return; }
+      const a1 = String(x.address || '').split(',');
+      const them1 = { id: x.ghlId || null, name: x.name, phone: x.phone || '', email: x.email || '', street: (a1[0] || '').trim(), suburb: (a1[1] || '').replace(/\bQLD\b|\d{4}/g, '').trim() };
+      if (t.dataset.na) { openSheet('na'); naSelect(them1); return; }
+      if (t.dataset.pass) { x.passedAt = new Date().toISOString(); save(K.page, page); draw(); toast('Passed to Tim ✓'); fuSend({ kind: 'pass', number: x.number, name: x.name }); return; }
+      if (t.dataset.passdone) { page.closes = page.closes.filter((y) => y !== x); save(K.page, page); openKey = null; draw(); toast('Done ✓'); fuSend({ kind: 'passdone', number: x.number }); return; }
+      return;
     }
     if (key.startsWith('nl:')) {
       const n = newL().find((x) => 'nl:' + x.id === key); if (!n) return;
