@@ -1385,11 +1385,11 @@ body.hasqz #cl{padding-bottom:12px}
     if (out.length < N) shuffle(shapes(level)).forEach((x) => { if (out.length < N && !ideas.has(x.idea.n)) { out.push(x); ideas.add(x.idea.n); } });
     return shuffle(out);
   }
-  // Fresh names, suburbs and times each try (none from the last try).
-  function slots(used) {
-    const fresh = (list, n) => { const ok = shuffle(list.filter((x) => !used.includes(x))); return (ok.length >= n ? ok : shuffle(list)).slice(0, n); };
-    const [name, name2, name3] = fresh(NAMES, 3), [rep, rep2] = fresh(REPS, 2);
-    return { name, name2, name3, rep, rep2, suburb: fresh(SUBURBS, 1)[0], time: rnd(TIMES), day: rnd(DAYS) };
+  // Fresh names, suburbs and times for every question: none used twice in a try, none from the last try.
+  function slotSets(used, n) {
+    const fresh = (list, k) => shuffle(list.filter((x) => !used.includes(x))).concat(shuffle(list.filter((x) => used.includes(x)))).slice(0, k);
+    const names = fresh(NAMES, 3 * n), reps = fresh(REPS, 2 * n), subs = fresh(SUBURBS, n), times = shuffle(TIMES), days = shuffle(DAYS);
+    return Array.from({ length: n }, (_, i) => ({ name: names[3 * i], name2: names[3 * i + 1], name3: names[3 * i + 2], rep: reps[(2 * i) % reps.length], rep2: reps[(2 * i + 1) % reps.length], suburb: subs[i % subs.length], time: times[i % times.length], day: days[i % days.length] }));
   }
   const fill = (t, v) => String(t).replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m));
   function build(x, v) {
@@ -1419,8 +1419,8 @@ body.hasqz #cl{padding-bottom:12px}
     document.getElementById('qzstart').onclick = start;
   }
   function start() {
-    const st = state(), v = slots(st.used);
-    run = { level: chosen, v, i: 0, qs: pick(chosen, st).map((x) => Object.assign({ x }, build(x, v))), t: Date.now() };
+    const st = state(), vs = slotSets(st.used, N);
+    run = { level: chosen, vs, i: 0, qs: pick(chosen, st).map((x, i) => Object.assign({ x }, build(x, vs[i]))), t: Date.now() };
     ask();
   }
   function ask() {
@@ -1439,7 +1439,7 @@ body.hasqz #cl{padding-bottom:12px}
     // This phone's copy first, so the next try is right even before the office computer catches up.
     const st = state(), loc = load(key(), { level: 1, done: false, last: {}, used: [] });
     loc.last = Object.assign({}, st.last, { [run.level]: { at: new Date().toISOString(), shapes: run.qs.map((q) => q.x.id), missed } });
-    loc.used = [run.v.name, run.v.name2, run.v.name3, run.v.rep, run.v.rep2, run.v.suburb];
+    loc.used = run.vs.flatMap((v) => [v.name, v.name2, v.name3, v.rep, v.rep2, v.suburb]);
     const before = st.level;
     loc.level = Math.max(st.level, passed ? Math.min(3, run.level + 1) : 1); loc.done = st.done || (passed && run.level === 3);
     save(key(), loc);
