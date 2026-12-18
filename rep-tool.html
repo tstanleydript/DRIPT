@@ -217,6 +217,8 @@ main{padding:16px 18px 6px}
 #stdr .stbig span{font-size:26px}#stdr .stbig small{display:block;font-weight:400;font-size:12.5px;color:var(--muted);margin-top:2px}
 #stdr ol{margin:6px 0 0;padding-left:20px}#stdr li{margin:0 0 7px}
 #stx{position:absolute;top:10px;right:12px;background:none;border:0;cursor:pointer;font-size:24px;color:var(--muted)}
+.asban{position:sticky;top:0;z-index:50;margin:6px 0 8px;padding:9px 12px;border-radius:10px;background:#f79009;color:#111;font-weight:600;display:flex;align-items:center;gap:8px}.asban button{margin-left:auto;background:#111;color:#fff;border:0;border-radius:8px;padding:5px 10px;font-weight:600;cursor:pointer}
+#viewas{margin-left:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
 </style>
 </head>
 <body class="half widget">
@@ -266,6 +268,19 @@ main{padding:16px 18px 6px}
 'use strict';
 const AGENT_URL = 'https://script.google.com/macros/s/AKfycbyMIYiA5qEPeFXfRgMj3Unh-bh1P6zUdZ4OL-j77nkdjcgD3kngs49trjCjI092gy-UXw/exec';
 const K = { code: 'dript_rep_code', page: 'dript_rep_page', sent: 'dript_rep_widget_sent' };
+// View as (Tim only): ?as=will opens Will's page in its own storage, view only. Nothing is sent as the rep.
+const AS = (new URLSearchParams(location.search).get('as') || '').replace(/[^a-z]/g, '');
+if (AS) {
+  K.code += '_as_' + AS; K.page += '_as_' + AS; K.sent += '_as_' + AS;
+  const f0 = window.fetch.bind(window);
+  window.fetch = (u, o) => {
+    if (o && typeof o.body === 'string' && /"action":"repUpdate"/.test(o.body)) {
+      if (!/\\"kind\\":\\"ping\\"/.test(o.body)) setTimeout(() => toast('View only: nothing was sent'), 0);
+      return Promise.resolve(new Response(JSON.stringify({ ok: false, error: 'View only' }), { headers: { 'Content-Type': 'application/json' } }));
+    }
+    return f0(u, o);
+  };
+}
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const $ = (s) => document.querySelector(s);
@@ -326,12 +341,16 @@ function render() {
   }
   $('#foot').style.display = '';
   const paused = page && page.callList === false && !(page.newLeads || []).length;
-  app.innerHTML = bar + '<div class="cbar"><h1>' + (paused ? 'Calls' : '📞 Calls') + '</h1><button class="pri" id="opencal">📅 Calendar</button><button id="openstats">📊 Stats</button><button id="refresh" aria-label="Refresh">↻</button></div>'
+  const asBan = AS ? '<div class="asban">👀 Viewing ' + esc(page && page.rep ? page.rep.name : AS) + '’s tool · view only<button id="asx">Close</button></div>' : '';
+  const asSel = !AS && page && page.viewAs && page.viewAs.length ? '<select id="viewas" aria-label="View a rep’s tool"><option value="">View as…</option>' + page.viewAs.map((r) => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('') + '</select>' : '';
+  app.innerHTML = bar + '<div class="cbar"><h1>' + (paused ? 'Calls' : '📞 Calls') + '</h1><button class="pri" id="opencal">📅 Calendar</button><button id="openstats">📊 Stats</button><button id="refresh" aria-label="Refresh">↻</button>' + asSel + '</div>' + asBan
     + (paused ? '<div class="paused">Your call list is paused for now. Your calendar and stats are still here.</div>' : '');
   hookBar();
   const gw = document.getElementById('goerw'); if (gw) gw.style.display = page && page.rep && page.rep.id !== 'tim' ? '' : 'none';
   $('#opencal').onclick = () => openPanel('calp'); $('#openstats').onclick = () => openPanel('statp');
   $('#refresh').onclick = () => refresh(false);
+  const va = $('#viewas'); if (va) va.onchange = () => { const r = page.viewAs.find((x) => x.id === va.value); va.value = ''; if (!r) return; localStorage.setItem('dript_rep_code_as_' + r.id, JSON.stringify(r.code)); window.open(location.pathname + '?as=' + encodeURIComponent(r.id), 'dript_as_' + r.id); };
+  const ax = $('#asx'); if (ax) ax.onclick = () => { localStorage.removeItem(K.code); localStorage.removeItem(K.page); window.close(); setTimeout(() => { location.href = location.pathname; }, 200); };
 }
 // Tim's login only (page.team): a quiet ⋯ in the top bar opens a bubble with who has the tool open and what they've
 // done lately. Tapping the bubble hides it, so nothing shows when he screenshares with the reps.
