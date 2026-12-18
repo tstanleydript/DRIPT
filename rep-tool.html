@@ -855,6 +855,9 @@ async function ping() {
 }
 setTimeout(ping, 20000); setInterval(ping, 5 * 60 * 1000);
 setInterval(() => { if (document.visibilityState === 'visible' && !document.querySelector('.chip.sel') && !$('#sheet').classList.contains('on')) refresh(true); }, 3 * 60 * 1000);
+// Coming back to the tab (phone unlocked, app switched back) picks up changes straight away, e.g. a list unlocked (Tim, 2026-12-18).
+let lastBack = 0;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastBack > 30000 && !document.querySelector('.chip.sel') && !$('#sheet').classList.contains('on')) { lastBack = Date.now(); refresh(true); } });
 </script>
 <section id="cl" hidden>
   <button id="clbar"><span class="clt">📞 Call list</span><span id="clcount"></span><span class="clchev">▾</span></button>
