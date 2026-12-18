@@ -924,6 +924,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
 .clnote{width:100%;box-sizing:border-box;min-height:58px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
 .clsave{all:unset;cursor:pointer;display:block;text-align:center;margin-top:8px;padding:10px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700}
 .clempty{color:var(--muted);font-size:13px;padding:14px 4px}
+.olderbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;text-align:center;margin:10px 0 6px;padding:9px;border-radius:10px;border:1px dashed var(--line);color:var(--muted);font-size:12.5px;font-weight:600}
 .fuchip{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--ink);margin-left:4px}
 .fuchip.hot{background:#fde7d9;color:#9a3412}.fuchip.ok{background:color-mix(in srgb,var(--gain) 18%,var(--card));color:var(--gain)}
 .fuq{margin:10px 0 4px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -970,6 +971,11 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
   let tab = load(CK.tab, 'list');
   let view = load('dript_rep_cl_view', 'new');
   const newL = () => (page && page.newLeads) || [];
+  // New leads shows only the newest (Tim, 2026-12-18: older uncontacted ones were clogging it). Older ones sit behind a toggle at the bottom.
+  const FRESH_HOURS = 48;
+  const isFresh = (l) => Date.now() - Date.parse(l.at) < FRESH_HOURS * 3600000;
+  const freshL = () => newL().filter(isFresh), olderL = () => newL().filter((l) => !isFresh(l));
+  let showOlder = false;
   let spamArm = null; // Block needs a second tap (no one-tap sends)
   // ---------- Text / Email: written here and sent from GHL by the office computer (Tim, 2026-12-11), never the phone's own apps.
   const msgs = {};
@@ -1156,7 +1162,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
     document.querySelector('.clview [data-view="tom"]').style.display = hasTom ? '' : 'none';
     $('#clbar .clt').textContent = hasTom ? '📞 Call list' : '🔥 New leads';
     document.querySelectorAll('.clview button').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
-    $('#nlcount').textContent = newL().length || '';
+    $('#nlcount').textContent = freshL().length || '';
     if (view === 'fu') {
       $('.cltabs').innerHTML = '';
       const qf = $('#clq').value.trim().toLowerCase();
@@ -1167,10 +1173,12 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
     }
     if (view === 'new') {
       const q0 = $('#clq').value.trim().toLowerCase();
-      $('#clcount').textContent = newL().length + ' new';
+      $('#clcount').textContent = freshL().length + ' new';
       $('.cltabs').innerHTML = '';
-      const rows0 = newL().filter((l) => !q0 || (l.name + ' ' + l.address + ' ' + l.phone).toLowerCase().includes(q0));
-      $('#cllist').innerHTML = rows0.map(nlRow).join('') || '<div class="clempty">No new leads waiting right now.</div>';
+      const match0 = (l) => !q0 || (l.name + ' ' + l.address + ' ' + l.phone).toLowerCase().includes(q0);
+      const rows0 = (q0 ? newL() : freshL()).filter(match0), old0 = q0 ? [] : olderL();
+      $('#cllist').innerHTML = (rows0.map(nlRow).join('') || '<div class="clempty">No new leads in the last 2 days. Nice work.</div>')
+        + (old0.length ? '<button class="olderbtn" data-older="1">' + (showOlder ? 'Hide' : 'Show') + ' ' + old0.length + ' older lead' + (old0.length > 1 ? 's' : '') + ' (2+ days, not contacted yet)</button>' + (showOlder ? old0.map(nlRow).join('') : '') : '');
       return;
     }
     const L = leads(), q = $('#clq').value.trim().toLowerCase();
@@ -1191,6 +1199,7 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
   $('#cl').addEventListener('input', (ev) => { const f = ev.target.dataset && ev.target.dataset.msgf; if (!f) return; const card = ev.target.closest('.cl'); if (card && msgs[card.dataset.key]) msgs[card.dataset.key][f] = ev.target.value; });
   $('#cl').addEventListener('click', (ev) => {
     const t = ev.target.closest('button,a'); if (!t) return;
+    if (t.dataset.older) { showOlder = !showOlder; draw(); return; }
     if (t.dataset.view) { view = t.dataset.view; save('dript_rep_cl_view', view); openKey = null; draw(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; save(CK.tab, tab); $('#clq').value = ''; openKey = null; draw(); return; }
     const card = t.closest('.cl'); if (!card) return;
