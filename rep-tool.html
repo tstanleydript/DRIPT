@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#444ce7">
+<link rel="manifest" href="rep-manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dript Calls">
 <title>Dript · Booking tool</title>
 <!-- The reps' booking tool (rep-widget.ts in the agent): the same look as Tim's desktop widget, made for a thin
      Chrome window. Unlocked with the rep's own code (shared with rep.html). Requests queue through the Apps Script
@@ -1401,6 +1402,52 @@ body.clonly #clonly{background:var(--accent);color:#fff;border-color:var(--accen
 
 <!-- Call tool quiz (Tim, 2026-12-17): its own section at the end, any time, never locks anything. Levels: 1 What next + True or false,
      2 Spot the mistake + Put in order, 3 Why it matters. All 5 right moves up a level. Bank: src/quiz-bank.json (node src/rep-quiz.ts embed). -->
+<section id="rmd" hidden><div class="rmdc"><b>🔔 Quote reminders</b><span id="rmdst">An alert on this phone 1h 30m and again 45 minutes before each of your quote visits.</span><button id="rmdbtn">Turn on reminders</button></div></section>
+<style>#rmd{max-width:640px;margin:0 auto;padding:6px 18px 0}body.popped #rmd{display:none!important}.rmdc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:6px;font-size:13.5px}.rmdc span{color:var(--muted);font-size:12.5px}
+#rmdbtn{all:unset;cursor:pointer;text-align:center;font-weight:700;padding:10px;border-radius:10px;background:var(--accent);color:#fff}#rmdbtn[hidden]{display:none}</style>
+<script>
+'use strict';
+// Quote reminders (Tim, 2026-12-18: "do the same for the boys"): the rep's phone subscribes to push (sw.js) and the
+// subscription goes to the agent as widget kind 'push'; quote-reminders.ts then alerts them before their own visits.
+(() => {
+  const KEY = 'BDaN228q00M1hKcA4wqGGEQGRNlikJXAqF1g5e1d0DolQVZP0BfCDj-U0ELVywius_HYRMcQnijGL3m4FO0I5Hw';
+  const sec = document.getElementById('rmd'), st = document.getElementById('rmdst'), btn = document.getElementById('rmdbtn');
+  const say = (t) => { st.textContent = t; };
+  const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const keyBytes = () => { const b = atob((KEY + '='.repeat((4 - KEY.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  async function show() {
+    const on = !!(page && page.rep && ['will', 'fraser', 'james'].includes(page.rep.id)) && !POPPED;
+    sec.hidden = !on; if (!on) return;
+    if (!can()) { say(navigator.standalone ? "This phone can't get alerts here yet. Tell Tim." : 'To turn these on: tap Share, then Add to Home Screen, then open Dript Calls from that icon and come back here.'); btn.hidden = true; return; }
+    btn.hidden = false;
+    try {
+      const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+      if (sub && Notification.permission === 'granted' && load('dript_rmd_on', false)) { say('On ✓ Reminders come to this phone before each of your quote visits.'); btn.textContent = 'Send a test again'; }
+      else if (Notification.permission === 'denied') say('Alerts are blocked. Turn them on in iPhone Settings → Notifications → Dript Calls.');
+    } catch (e) {}
+  }
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { say('Alerts weren\'t allowed. Turn them on in iPhone Settings → Notifications → Dript Calls, then try again.'); return; }
+      say('Setting up…');
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes() }));
+      const edit = { id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), key: '__widget:' + page.rep.id, at: new Date().toISOString(), note: JSON.stringify({ kind: 'push', sub: sub.toJSON() }) };
+      const r = await fetch(AGENT_URL, { method: 'POST', body: JSON.stringify({ action: 'repUpdate', code: load(K.code, ''), edit }) }).then((x) => x.json());
+      if (!r.ok) throw new Error(r.error || 'not saved');
+      save('dript_rmd_on', true);
+      say('On ✓ A test alert ("Quote reminders are on") should arrive within about 5 minutes.'); btn.textContent = 'Send a test again';
+    } catch (e) { say("Couldn't turn it on: " + (e && e.message ? e.message : e)); }
+    finally { btn.disabled = false; }
+  };
+  show();
+  const r0 = window.render;
+  if (typeof r0 === 'function') window.render = function () { const out = r0.apply(this, arguments); show(); return out; };
+})();
+</script>
 <section id="qz" hidden>
   <div class="qzhead"><span class="qzt">Call tool quiz</span><span id="qzlvl"></span></div>
   <div id="qzbody"></div>
