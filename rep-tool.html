@@ -209,7 +209,7 @@ main{padding:16px 18px 6px}
 .tt th,.tt td{padding:7px 8px;text-align:right;border-top:1px solid var(--line)}.tt th:first-child,.tt td:first-child{text-align:left;font-weight:700}
 .tt th{font-size:11px;color:var(--muted);font-weight:700}.tt tr.me td{background:color-mix(in srgb,var(--accent) 10%,var(--card))}.tt tfoot td{font-weight:700}
 /* Start here: a tab on the left edge with what to have open before calling (Tim, 2026-12-19). */
-#sttab{position:fixed;left:0;top:42%;z-index:60;writing-mode:vertical-rl;transform:rotate(180deg);background:var(--accent);color:#fff;border:0;border-radius:10px 0 0 10px;padding:14px 7px;font:600 13px -apple-system,sans-serif;letter-spacing:.5px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+#sttab{position:fixed;left:0;top:42%;z-index:60;writing-mode:vertical-rl;transform:rotate(180deg);background:var(--accent);color:#fff;border:0;border-radius:12px 0 0 12px;padding:26px 13px;font:700 17px -apple-system,sans-serif;letter-spacing:.6px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 #stbg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:70;display:none}#stbg.on{display:block}
 #stdr{position:fixed;left:0;top:0;bottom:0;width:min(340px,88vw);background:var(--card);color:var(--ink);z-index:71;transform:translateX(-105%);transition:transform .22s ease;padding:22px 18px;box-sizing:border-box;overflow:auto;box-shadow:2px 0 16px rgba(0,0,0,.2)}
 #stdr.on{transform:none}#stdr h2{margin:0 0 4px;font-size:20px}#stdr p{color:var(--muted);margin:0 0 16px}
@@ -219,6 +219,9 @@ main{padding:16px 18px 6px}
 #stx{position:absolute;top:10px;right:12px;background:none;border:0;cursor:pointer;font-size:24px;color:var(--muted)}
 .asban{position:sticky;top:0;z-index:50;margin:6px 0 8px;padding:9px 12px;border-radius:10px;background:#f79009;color:#111;font-weight:600;display:flex;align-items:center;gap:8px}.asban button{margin-left:auto;background:#111;color:#fff;border:0;border-radius:8px;padding:5px 10px;font-weight:600;cursor:pointer}
 #viewas{margin-left:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+#stdr .stbig.done{border-color:var(--gain);background:var(--gainbg)}#stdr .stbig.done::after{content:"✓";margin-left:auto;color:var(--gain);font-size:22px}
+#stgo{display:block;width:100%;margin:14px 0 6px;padding:15px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:700 16px -apple-system,sans-serif;cursor:pointer}#stgo:disabled{opacity:.4;cursor:default}
+#sthelp{margin:14px 0 0;color:var(--muted)}#sthelp a{color:var(--accent);font-weight:600;cursor:pointer}
 </style>
 </head>
 <body class="half widget">
@@ -263,7 +266,7 @@ main{padding:16px 18px 6px}
   <div id="reqs"></div>
 </div>
 <div id="toast"></div>
-<button id="sttab" aria-label="Start here">Start here</button><div id="stbg"></div><div id="stdr" role="dialog" aria-label="Before you start"><button id="stx" aria-label="Close">&times;</button><h2>Before you start</h2><p>Open these two first, then come back here to call.</p><a class="stbig" href="https://app.gohighlevel.com/" target="_blank" rel="noopener"><span>💬</span><div>Open GoHighLevel<small>See their texts, calls and emails before you ring</small></div></a><a class="stbig" href="https://earth.google.com/web/" target="_blank" rel="noopener"><span>🌏</span><div>Open Google Earth<small>A rough idea of the home. Not for pricing</small></div></a><p style="margin:18px 0 4px;color:var(--ink);font-weight:600">Each call</p><ol><li>Find them in GoHighLevel and read their conversation. If someone has called or texted them today, skip them.</li><li>Quick look on Google Earth so you know roughly what kind of home it is. Just gathering info, not pricing.</li><li>Call and book the quote visit here. Tim prices it on site.</li><li>Log the call here straight after. The pipeline updates itself, so never move it.</li></ol></div><div id="pbg"></div><div class="panel" id="calp"></div><div class="panel" id="statp"></div>
+<button id="sttab" aria-label="Start here">Start here</button><div id="stbg"></div><div id="stdr" role="dialog" aria-label="Before you start"><button id="stx" aria-label="Close">&times;</button><h2>Before you start</h2><p>Open these two first, then come back here to call.</p><a class="stbig" id="stghl" href="https://app.gohighlevel.com/" target="_blank" rel="noopener"><span>💬</span><div>Open GoHighLevel<small>See their texts, calls and emails before you ring</small></div></a><a class="stbig" id="stearth" href="https://earth.google.com/web/" target="_blank" rel="noopener"><span>🌏</span><div>Open Google Earth<small>A rough idea of the home. Not for pricing</small></div></a><p style="margin:18px 0 4px;color:var(--ink);font-weight:600">Each call</p><ol><li>Find them in GoHighLevel and read their conversation. If someone has called or texted them today, skip them.</li><li>Quick look on Google Earth so you know roughly what kind of home it is. Just gathering info, not pricing.</li><li>Call and book the quote visit here. Tim prices it on site.</li><li>Log the call here straight after. The pipeline updates itself, so never move it.</li></ol><button id="stgo" disabled>Open both above to start calling</button><p id="sthelp">Still not sure? All good! <a id="stquiz">Jump into the quiz module below.</a></p></div><div id="pbg"></div><div class="panel" id="calp"></div><div class="panel" id="statp"></div>
 <script>
 'use strict';
 const AGENT_URL = 'https://script.google.com/macros/s/AKfycbyMIYiA5qEPeFXfRgMj3Unh-bh1P6zUdZ4OL-j77nkdjcgD3kngs49trjCjI092gy-UXw/exec';
@@ -1633,9 +1636,22 @@ body.hasqz #cl{padding-bottom:12px}
 
 // Start here drawer (left edge): GHL + Google Earth before calling.
 (() => { const t = $('#sttab'), d = $('#stdr'), bg = $('#stbg'); if (!t) return;
-  const open = (on) => { d.classList.toggle('on', on); bg.classList.toggle('on', on); };
-  t.onclick = () => open(true); bg.onclick = () => open(false); $('#stx').onclick = () => open(false);
-  const show = () => { t.style.display = load(K.code, '') ? '' : 'none'; }; show(); setInterval(show, 2000);
+  // Opens every time a rep opens the tool, and the tool can't be used until GHL and Google Earth are both opened
+  // (Tim, 2026-12-19: "make the call tool not clickable until they have start here open ... prompted to open every time").
+  const SS = 'dript_start_opened';
+  const got = () => { try { return JSON.parse(sessionStorage.getItem(SS) || '{}'); } catch { return {}; } };
+  const exempt = () => !!AS || !!(page && (page.team || (page.rep && page.rep.id === 'tim')));
+  const ready = () => exempt() || (got().ghl && got().earth);
+  const paint = () => { const g = got(); $('#stghl').classList.toggle('done', !!g.ghl); $('#stearth').classList.toggle('done', !!g.earth);
+    const go = $('#stgo'); go.disabled = !ready(); go.textContent = ready() ? 'Both open, start calling' : 'Open both above to start calling'; };
+  const open = (on) => { if (!on && !ready()) { toast('Open GoHighLevel and Google Earth first'); return; } d.classList.toggle('on', on); bg.classList.toggle('on', on); paint(); };
+  const mark = (k) => { const g = got(); g[k] = true; sessionStorage.setItem(SS, JSON.stringify(g)); paint(); };
+  $('#stghl').addEventListener('click', () => mark('ghl')); $('#stearth').addEventListener('click', () => mark('earth'));
+  t.onclick = () => open(true); bg.onclick = () => open(false); $('#stx').onclick = () => open(false); $('#stgo').onclick = () => open(false);
+  $('#stquiz').onclick = () => { if (!ready()) { toast('Open GoHighLevel and Google Earth first'); return; } open(false); const q = document.getElementById('qz'); if (q) q.scrollIntoView({ behavior: 'smooth' }); };
+  let shown = false;
+  const show = () => { const inn = !!load(K.code, ''); t.style.display = inn ? '' : 'none';
+    if (inn && page && !shown) { shown = true; if (!ready()) open(true); } }; show(); setInterval(show, 1000);
 })();
 </script>
 </body>
